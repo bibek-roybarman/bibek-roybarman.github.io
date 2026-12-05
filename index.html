@@ -223,19 +223,19 @@ const CONFIG = {
   location:      "New Bongaigaon, Assam, India",                                        // <- optional
   githubToken:   "",        // optional fine-grained PAT → raises rate limit 60 → 5000/hr
 
-  bio: "I build command-line tools, web apps, and the occasional weird side project. " +
-       "Currently exploring systems programming and developer experience.",
+  bio: "Electrical Engineering ’29 | Google for Developer ’26 | C/C++, Python, MATLAB & KiCAD | | IoT & BMS | | North Bengal⇌Tamil Nadu⇌Assam | Central University of Karnataka|" +
+       "Currently exploring systems programming and MATLAB simulation.",
 
   skills: [
-    "JavaScript", "TypeScript", "Python", "Go", "Rust",
-    "HTML/CSS", "Node.js", "React", "SQL", "Git", "Linux", "Docker"
-  ],
+    "PYTHON", "C", "C++", "MATLAB", "KiCAD","PCB DESIGN","ELECTRICAL SIMULATION"
+    "HTML/CSS", "NODE.JS", "JAVA", "GITHUB", "Git", "AWS", "CLOUD"
+  ],//C/C++, Python, MATLAB & KiCAD
 
   experience: [
-    { when: "2023 — now", role: "Software Engineer", org: "Acme Corp",
+    { when: "2020-now", role: "Student Developer", org: "Google for Developers",
       note: "Building developer tooling and internal platforms." },
-    { when: "2021 — 2023", role: "Frontend Developer", org: "Globex",
-      note: "Shipped the customer dashboard used by 50k+ users." }
+    { when: "2025 — 2026", role: "Core Member", org: "SPIE ANDC UoD Delhi",
+      note: "Member | SPIE Student Chapter Acharya Narendra Dev College, University of Delhi Actively engaged with a globally recognized student chapter dedicated to advancing the science and application of optics and photonics." }
   ],
 
   fallbackProjects: [
@@ -617,7 +617,7 @@ const commands = {
       ].filter(Boolean));
       line(`<pre class="panel">${p}</pre>`);
       line(`<span class="c-dim">Opening profile in a new tab…</span>`);
-      window.open(CONFIG.linkedinUrl, "_blank", "noopener");
+      //window.open(CONFIG.linkedinUrl, "_blank", "noopener");
     }
   },
 
