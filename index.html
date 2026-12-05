@@ -1,1359 +1,798 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>EE '29 | Embedded Systems & Hardware Design</title>
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-  <style>
-    /* ─── FONTS ─────────────────────────────────────────── */
-    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;600&display=swap');
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>~/portfolio — terminal</title>
+<meta name="description" content="A terminal-style portfolio. Type 'help' to get started." />
+<style>
+  /* ============================================================
+     THEME — Monokai (edit CSS variables to restyle)
+     ============================================================ */
+  :root {
+    --bg:        #272822;
+    --bg-soft:   #1e1f1c;
+    --fg:        #f8f8f2;
+    --fg-dim:    #cfcfc2;
+    --comment:   #75715e;
+    --pink:      #f92672;
+    --green:     #a6e22e;
+    --yellow:    #e6db74;
+    --orange:    #fd971f;
+    --purple:    #ae81ff;
+    --cyan:      #66d9ef;
+    --red:       #f92672;
+    --selection: #49483e;
+    --font: "SFMono-Regular", "JetBrains Mono", "Fira Code", "Cascadia Code",
+            Consolas, "Liberation Mono", Menlo, monospace;
+  }
 
-    /* ─── CSS VARIABLES ──────────────────────────────────── */
-    :root {
-      --bg:        #0a2915;
-      --bg2:       #0d3319;
-      --gold:      #d4af37;
-      --gold-dim:  #a8872a;
-      --gold-glow: rgba(212,175,55,0.35);
-      --white:     #f0f4f0;
-      --dim:       rgba(240,244,240,0.55);
-      --trace:     rgba(212,175,55,0.12);
-      --node-bg:   #0f3d1c;
-    }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
 
-    /* ─── RESET / BASE ───────────────────────────────────── */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body {
-      background-color: var(--bg);
-      color: var(--white);
-      font-family: 'Inter', sans-serif;
-      overflow-x: hidden;
-    }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.55;
+    overflow: hidden;
+  }
 
-    /* ─── PCB BACKGROUND ─────────────────────────────────── */
-    body::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      background-image:
-        /* horizontal traces */
-        repeating-linear-gradient(0deg,   transparent, transparent 59px, var(--trace) 59px, var(--trace) 60px),
-        /* vertical traces */
-        repeating-linear-gradient(90deg,  transparent, transparent 59px, var(--trace) 59px, var(--trace) 60px),
-        /* diagonal accent */
-        repeating-linear-gradient(45deg,  transparent, transparent 119px, rgba(212,175,55,0.04) 119px, rgba(212,175,55,0.04) 120px);
-      pointer-events: none;
-    }
+  /* faint scanline / CRT vibe */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0) 2px,
+      rgba(0,0,0,0.10) 3px
+    );
+    mix-blend-mode: multiply;
+    z-index: 9;
+  }
 
-    /* Via dots at grid intersections */
-    body::after {
-      content: '';
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      background-image: radial-gradient(circle, rgba(212,175,55,0.18) 1.5px, transparent 1.5px);
-      background-size: 60px 60px;
-      pointer-events: none;
-    }
+  #terminal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+  }
 
-    /* ─── SCROLLBAR ──────────────────────────────────────── */
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: var(--bg); }
-    ::-webkit-scrollbar-thumb { background: var(--gold-dim); border-radius: 3px; }
+  /* ---- title / status bar ---- */
+  #topbar {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 14px;
+    background: var(--bg-soft);
+    border-bottom: 1px solid var(--selection);
+    font-size: 12px;
+    user-select: none;
+  }
+  #topbar .dot  { color: var(--green); }
+  #topbar .mid  { color: var(--cyan); }
+  #topbar .clk  { color: var(--comment); }
+  #topbar .seg  { color: var(--comment); }
 
-    /* ─── UTILITY ────────────────────────────────────────── */
-    .mono  { font-family: 'Share Tech Mono', monospace; }
-    .orb   { font-family: 'Orbitron', monospace; }
-    .gold  { color: var(--gold); }
-    .z1    { position: relative; z-index: 1; }
+  #output {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    padding: 14px 18px 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--selection) transparent;
+  }
+  #output::-webkit-scrollbar { width: 9px; }
+  #output::-webkit-scrollbar-thumb { background: var(--selection); border-radius: 6px; }
 
-    /* ─── NAV ────────────────────────────────────────────── */
-    nav {
-      position: fixed; top: 0; left: 0; right: 0;
-      z-index: 100;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 0.85rem 2.5rem;
-      background: rgba(10,41,21,0.82);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid rgba(212,175,55,0.25);
-    }
-    nav .logo { font-family:'Orbitron',monospace; font-size:1rem; color:var(--gold); letter-spacing:.15em; }
-    nav ul { display:flex; gap:2rem; list-style:none; }
-    nav ul li a {
-      font-family:'Share Tech Mono',monospace; font-size:.82rem;
-      color:var(--dim); text-decoration:none; letter-spacing:.08em;
-      transition: color .25s;
-    }
-    nav ul li a:hover { color:var(--gold); }
-    .nav-dot {
-      display: inline-block; width: 6px; height: 6px;
-      border-radius: 50%; background: var(--gold);
-      margin-right: 5px; vertical-align: middle;
-      box-shadow: 0 0 6px var(--gold);
-    }
+  #inputline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    padding: 6px 18px 8px;
+  }
+  #prompt { color: var(--green); white-space: nowrap; user-select: none; }
+  #prompt .user { color: var(--pink); }
+  #prompt .at   { color: var(--fg-dim); }
+  #prompt .host { color: var(--cyan); }
+  #prompt .path { color: var(--purple); }
 
-    /* ─── HERO ───────────────────────────────────────────── */
-    #hero {
-      min-height: 100vh;
-      display: flex; align-items: center; justify-content: center;
-      padding: 6rem 2rem 2rem;
-      position: relative; overflow: hidden;
-    }
-    .hero-inner { text-align: center; position: relative; z-index: 2; }
+  #cmd {
+    flex: 1 1 auto;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--fg);
+    font-family: inherit;
+    font-size: inherit;
+    caret-color: transparent;
+    padding: 0;
+    margin: 0;
+  }
+  #cmd:disabled { opacity: 0.6; }
 
-    /* Animated PCB chip silhouette behind hero text */
-    .chip-bg {
-      position: absolute; top: 50%; left: 50%;
-      transform: translate(-50%,-50%);
-      width: min(560px, 90vw); height: min(560px, 90vw);
-      opacity: .06;
-      z-index: 1;
-    }
+  #bottombar {
+    flex: 0 0 auto;
+    padding: 4px 14px;
+    background: var(--bg-soft);
+    border-top: 1px solid var(--selection);
+    color: var(--comment);
+    font-size: 11px;
+    user-select: none;
+  }
+  #bottombar b { color: var(--green); font-weight: 400; }
 
-    .hero-tag {
-      font-family:'Share Tech Mono',monospace;
-      font-size:.82rem; color:var(--gold); letter-spacing:.25em;
-      border: 1px solid rgba(212,175,55,.35);
-      display:inline-block; padding:.3rem 1.2rem; border-radius:2px;
-      margin-bottom:1.8rem;
-      background: rgba(212,175,55,.07);
-      animation: fadeDown .8s ease both;
-    }
-    .hero-name {
-      font-family:'Orbitron',monospace;
-      font-size: clamp(2.4rem, 7vw, 5.2rem);
-      font-weight: 900;
-      line-height: 1.05;
-      letter-spacing: .04em;
-      color: var(--white);
-      animation: fadeDown .9s .15s ease both;
-    }
-    .hero-name span { color: var(--gold); }
-    .hero-sub {
-      font-family:'Share Tech Mono',monospace;
-      font-size: clamp(.85rem, 2vw, 1.15rem);
-      color: var(--dim);
-      margin-top: 1.2rem;
-      letter-spacing: .12em;
-      animation: fadeDown 1s .3s ease both;
-    }
+  /* ---- ascii + panel blocks ---- */
+  .ascii {
+    font-family: var(--font);
+    font-size: 11px;
+    line-height: 1.02;
+    letter-spacing: 0;
+    margin: 0;
+    white-space: pre;
+    display: inline-block;
+  }
+  .panel {
+    font-family: var(--font);
+    font-size: 13px;
+    line-height: 1.35;
+    white-space: pre;
+    margin: 0;
+    display: inline-block;
+  }
+  .flex { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
+  .side { display: flex; flex-direction: column; gap: 10px; }
+  .tagwrap { line-height: 1.95; }
+  .tag { white-space: nowrap; }
 
-    /* Typewriter cursor */
-    .cursor { animation: blink 1s step-end infinite; color: var(--gold); }
-    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+  /* custom block cursor */
+  .cursor {
+    display: inline-block;
+    width: 9px;
+    height: 1.05em;
+    background: var(--fg);
+    vertical-align: text-bottom;
+    animation: blink 1.05s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
 
-    .hero-btns {
-      display: flex; gap: 1.2rem; justify-content: center; margin-top: 2.8rem;
-      animation: fadeDown 1s .45s ease both;
-    }
-    .btn-primary {
-      font-family:'Share Tech Mono',monospace; font-size:.85rem;
-      padding:.65rem 1.8rem; border-radius:3px;
-      background: var(--gold); color: #0a2915; font-weight: 700;
-      border: none; cursor: pointer; letter-spacing: .1em;
-      transition: box-shadow .25s, transform .2s;
-      text-decoration: none; display:inline-block;
-    }
-    .btn-primary:hover { box-shadow: 0 0 22px var(--gold-glow); transform: translateY(-2px); }
-    .btn-outline {
-      font-family:'Share Tech Mono',monospace; font-size:.85rem;
-      padding:.65rem 1.8rem; border-radius:3px;
-      background: transparent; color: var(--gold);
-      border: 1px solid rgba(212,175,55,.6); cursor: pointer; letter-spacing: .1em;
-      transition: background .25s, box-shadow .25s, transform .2s;
-      text-decoration: none; display:inline-block;
-    }
-    .btn-outline:hover { background: rgba(212,175,55,.1); box-shadow: 0 0 16px var(--gold-glow); transform: translateY(-2px); }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
 
-    /* scroll cue */
-    .scroll-cue {
-      position: absolute; bottom: 2.2rem; left: 50%; transform: translateX(-50%);
-      display: flex; flex-direction: column; align-items: center; gap: .4rem;
-      font-family:'Share Tech Mono',monospace; font-size:.68rem;
-      color:rgba(212,175,55,.5); letter-spacing:.15em;
-      animation: fadeIn 2s 1.2s ease both;
-    }
-    .scroll-cue svg { animation: bounceY 1.6s ease-in-out infinite; }
-    @keyframes bounceY { 0%,100%{transform:translateY(0)} 50%{transform:translateY(6px)} }
+  .c-pink   { color: var(--pink); }
+  .c-green  { color: var(--green); }
+  .c-yellow { color: var(--yellow); }
+  .c-orange { color: var(--orange); }
+  .c-purple { color: var(--purple); }
+  .c-cyan   { color: var(--cyan); }
+  .c-dim    { color: var(--comment); }
+  .c-red    { color: var(--red); }
+  .c-fg     { color: var(--fg); }
+  .bold     { font-weight: 700; }
 
-    /* ─── SECTION SHARED ─────────────────────────────────── */
-    section { padding: 6rem 1.5rem; position: relative; z-index: 1; }
-    .section-label {
-      font-family:'Share Tech Mono',monospace;
-      font-size:.72rem; color:var(--gold); letter-spacing:.3em;
-      margin-bottom:.5rem;
-    }
-    .section-title {
-      font-family:'Orbitron',monospace;
-      font-size: clamp(1.6rem, 4vw, 2.4rem);
-      font-weight: 700; color: var(--white);
-      margin-bottom: .6rem;
-    }
-    .section-rule {
-      width: 80px; height: 2px;
-      background: linear-gradient(90deg, var(--gold), transparent);
-      margin-bottom: 3rem;
-    }
-    .container { max-width: 1100px; margin: 0 auto; }
-
-    /* ─── ABOUT ──────────────────────────────────────────── */
-    #about { background: rgba(13,51,25,0.45); }
-    .about-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 3rem; align-items: center;
-    }
-    @media(max-width:720px){ .about-grid{ grid-template-columns:1fr; } }
-    .about-img-wrap {
-      position: relative;
-      border: 1px solid rgba(212,175,55,.3);
-      border-radius: 4px; overflow: hidden;
-    }
-    .about-img-wrap img { width: 100%; display: block; filter: saturate(.7) brightness(.9); }
-    .about-img-wrap::after {
-      content:'';
-      position:absolute; inset:0;
-      background: linear-gradient(135deg, rgba(10,41,21,.5), transparent 60%);
-      pointer-events:none;
-    }
-    /* Corner markers */
-    .corner {
-      position: absolute; width: 14px; height: 14px;
-      border-color: var(--gold); border-style: solid;
-      border-width: 0; z-index: 3;
-    }
-    .corner.tl { top:8px; left:8px; border-top-width:2px; border-left-width:2px; }
-    .corner.tr { top:8px; right:8px; border-top-width:2px; border-right-width:2px; }
-    .corner.bl { bottom:8px; left:8px; border-bottom-width:2px; border-left-width:2px; }
-    .corner.br { bottom:8px; right:8px; border-bottom-width:2px; border-right-width:2px; }
-
-    .about-text p {
-      font-size:.97rem; line-height:1.85; color:var(--dim);
-      margin-bottom:1.1rem;
-    }
-    .about-text p span { color: var(--gold); }
-
-    /* Stats row */
-    .stat-row { display:flex; gap:2rem; margin-top:2rem; flex-wrap:wrap; }
-    .stat-box {
-      border: 1px solid rgba(212,175,55,.25);
-      border-radius: 4px;
-      padding: .8rem 1.4rem;
-      background: rgba(212,175,55,.05);
-      text-align: center; min-width: 90px;
-    }
-    .stat-box .num {
-      font-family:'Orbitron',monospace; font-size:1.6rem;
-      color:var(--gold); font-weight:700;
-    }
-    .stat-box .lbl {
-      font-family:'Share Tech Mono',monospace; font-size:.68rem;
-      color:var(--dim); letter-spacing:.12em; margin-top:.15rem;
-    }
-
-    /* ─── SKILLS / CIRCUIT ───────────────────────────────── */
-    #skills { position:relative; }
-    .circuit-canvas-wrap {
-      width:100%; overflow-x:auto;
-      display:flex; justify-content:center;
-      padding: 1rem 0 2rem;
-    }
-    .circuit-svg { max-width: 900px; width: 100%; height: auto; }
-
-    /* ─── INTERESTS ──────────────────────────────────────── */
-    #interests { background: rgba(13,51,25,0.45); }
-    .interests-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 1.6rem;
-    }
-    .interest-card {
-      border: 1px solid rgba(212,175,55,.22);
-      border-radius: 6px;
-      background: rgba(15,61,28,.6);
-      padding: 1.8rem;
-      position: relative;
-      overflow: hidden;
-      transition: transform .3s, box-shadow .3s;
-    }
-    .interest-card:hover {
-      transform: translateY(-5px);
-      box-shadow: 0 0 28px rgba(212,175,55,.18), 0 4px 20px rgba(0,0,0,.4);
-    }
-    .interest-card::before {
-      content:'';
-      position:absolute; top:0; left:0; right:0; height:2px;
-      background: linear-gradient(90deg, transparent, var(--gold), transparent);
-    }
-    .interest-card .ic-label {
-      font-family:'Share Tech Mono',monospace; font-size:.68rem;
-      color:rgba(212,175,55,.55); letter-spacing:.2em; margin-bottom:.6rem;
-    }
-    .interest-card .ic-title {
-      font-family:'Orbitron',monospace; font-size:1.1rem;
-      color:var(--gold); font-weight:700; margin-bottom:.8rem;
-    }
-    .interest-card .ic-desc {
-      font-size:.88rem; line-height:1.75; color:var(--dim);
-    }
-    .interest-card .ic-icon {
-      font-size:2rem; margin-bottom:1rem;
-      filter: drop-shadow(0 0 6px var(--gold-dim));
-    }
-    /* Circuit trace decoration */
-    .interest-card .trace-deco {
-      position:absolute; bottom:12px; right:14px;
-      font-family:'Share Tech Mono',monospace; font-size:.6rem;
-      color:rgba(212,175,55,.15); letter-spacing:.05em;
-    }
-
-    /* ─── PROJECTS ───────────────────────────────────────── */
-    #projects {}
-    .projects-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 1.8rem;
-    }
-    /* Microchip Datasheet Card */
-    .project-card {
-      border: 1px solid rgba(212,175,55,.28);
-      border-radius: 4px;
-      background: #0b3018;
-      position: relative; overflow: hidden;
-      transition: transform .3s, box-shadow .3s;
-      display: flex; flex-direction: column;
-    }
-    .project-card:hover {
-      transform: translateY(-6px);
-      box-shadow: 0 0 36px rgba(212,175,55,.2), 0 8px 28px rgba(0,0,0,.5);
-    }
-    /* Chip pin indicators on left side */
-    .card-pins {
-      display: flex; flex-direction: column;
-      gap: 10px; padding: 28px 0;
-      position: absolute; left: 0; top: 0; bottom: 0;
-      align-items: flex-start;
-    }
-    .pin {
-      width: 18px; height: 5px;
-      background: var(--gold-dim);
-      border-radius: 0 2px 2px 0;
-      position: relative;
-    }
-    .pin::after {
-      content:'';
-      position:absolute; right:-6px; top:50%;
-      transform:translateY(-50%);
-      width:6px; height:1px;
-      background: rgba(212,175,55,.4);
-    }
-    .card-pins-right {
-      display: flex; flex-direction: column;
-      gap: 10px; padding: 28px 0;
-      position: absolute; right: 0; top: 0; bottom: 0;
-      align-items: flex-end;
-    }
-    .pin-r {
-      width: 18px; height: 5px;
-      background: var(--gold-dim);
-      border-radius: 2px 0 0 2px;
-    }
-    .card-body {
-      margin: 0 22px;
-      padding: 1.4rem 1rem;
-      flex: 1;
-    }
-    .card-header-bar {
-      background: rgba(212,175,55,.1);
-      border-bottom: 1px solid rgba(212,175,55,.2);
-      padding: .5rem 1rem;
-      display: flex; align-items: center; justify-content: space-between;
-      margin: 0 22px;
-    }
-    .card-part-num {
-      font-family:'Share Tech Mono',monospace; font-size:.68rem;
-      color:var(--gold); letter-spacing:.15em;
-    }
-    .card-rev {
-      font-family:'Share Tech Mono',monospace; font-size:.62rem;
-      color:var(--dim); letter-spacing:.1em;
-    }
-    .card-chip-icon {
-      width: 56px; height: 56px;
-      border: 2px solid rgba(212,175,55,.4);
-      border-radius: 4px;
-      display: flex; align-items:center; justify-content:center;
-      margin-bottom: 1rem;
-      background: rgba(212,175,55,.06);
-      font-size: 1.5rem;
-      position: relative;
-    }
-    .card-chip-icon::after {
-      content:'';
-      position:absolute; inset:-4px;
-      border:1px dashed rgba(212,175,55,.2);
-      border-radius:6px;
-    }
-    .card-title {
-      font-family:'Orbitron',monospace; font-size:1rem;
-      color:var(--white); font-weight:700;
-      margin-bottom:.5rem;
-    }
-    .card-desc {
-      font-size:.83rem; line-height:1.7; color:var(--dim);
-      margin-bottom: 1.1rem;
-    }
-    .card-tags {
-      display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:1.2rem;
-    }
-    .tag {
-      font-family:'Share Tech Mono',monospace; font-size:.65rem;
-      padding:.2rem .6rem; border-radius:2px;
-      background: rgba(212,175,55,.1);
-      color:var(--gold); border: 1px solid rgba(212,175,55,.25);
-      letter-spacing:.08em;
-    }
-    .card-status {
-      font-family:'Share Tech Mono',monospace; font-size:.68rem;
-      color:var(--dim); display:flex; align-items:center; gap:.5rem;
-    }
-    .status-dot {
-      width:7px; height:7px; border-radius:50%;
-      background:#4ade80; box-shadow: 0 0 6px #4ade80;
-      animation: pulse 2s ease-in-out infinite;
-    }
-    .status-dot.yellow { background: #facc15; box-shadow: 0 0 6px #facc15; }
-    .status-dot.dim    { background: var(--dim); box-shadow: none; animation:none; }
-    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
-
-    .card-footer {
-      border-top: 1px solid rgba(212,175,55,.15);
-      padding: .8rem 1rem;
-      display: flex; align-items: center; justify-content: space-between;
-      margin: 0 22px;
-    }
-    .card-link {
-      font-family:'Share Tech Mono',monospace; font-size:.72rem;
-      color:var(--gold); text-decoration:none; letter-spacing:.1em;
-      transition: text-shadow .25s;
-    }
-    .card-link:hover { text-shadow: 0 0 10px var(--gold); }
-
-    /* ─── CONTACT ────────────────────────────────────────── */
-    #contact { background: rgba(13,51,25,0.45); }
-    .contact-wrap {
-      max-width: 680px; margin: 0 auto; text-align: center;
-    }
-    .contact-wrap p {
-      font-size:.95rem; color:var(--dim); line-height:1.8;
-      margin-bottom:2.4rem;
-    }
-    .contact-links {
-      display:flex; flex-wrap:wrap; gap:1rem; justify-content:center;
-    }
-    .contact-link {
-      font-family:'Share Tech Mono',monospace; font-size:.82rem;
-      padding:.7rem 1.8rem; border-radius:3px;
-      border: 1px solid rgba(212,175,55,.4);
-      color:var(--gold); text-decoration:none; letter-spacing:.1em;
-      background: rgba(212,175,55,.06);
-      transition: all .25s; display:flex; align-items:center; gap:.6rem;
-    }
-    .contact-link:hover {
-      background: rgba(212,175,55,.14);
-      box-shadow: 0 0 20px var(--gold-glow);
-      transform: translateY(-2px);
-    }
-    .contact-form {
-      max-width:680px; margin:3rem auto 0;
-      display:grid; gap:1rem;
-    }
-    .cf-row { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
-    @media(max-width:520px){ .cf-row{grid-template-columns:1fr;} }
-    .cf-input {
-      font-family:'Share Tech Mono',monospace; font-size:.85rem;
-      padding:.75rem 1rem; border-radius:3px;
-      background: rgba(15,61,28,.8); color:var(--white);
-      border: 1px solid rgba(212,175,55,.25);
-      outline:none; letter-spacing:.06em;
-      transition: border-color .25s, box-shadow .25s;
-      width:100%;
-    }
-    .cf-input:focus { border-color:var(--gold); box-shadow:0 0 12px rgba(212,175,55,.2); }
-    .cf-input::placeholder { color:rgba(240,244,240,.3); }
-    textarea.cf-input { resize:vertical; min-height:130px; }
-    .cf-submit {
-      font-family:'Share Tech Mono',monospace; font-size:.85rem;
-      padding:.75rem 2rem; border-radius:3px;
-      background: var(--gold); color:#0a2915; font-weight:700;
-      border:none; cursor:pointer; letter-spacing:.12em;
-      transition: box-shadow .25s, transform .2s;
-      justify-self:start;
-    }
-    .cf-submit:hover { box-shadow:0 0 22px var(--gold-glow); transform:translateY(-2px); }
-
-    /* ─── FOOTER ─────────────────────────────────────────── */
-    footer {
-      border-top:1px solid rgba(212,175,55,.15);
-      padding:2rem 2rem; text-align:center;
-      font-family:'Share Tech Mono',monospace; font-size:.72rem;
-      color:rgba(240,244,240,.3); letter-spacing:.1em;
-      position:relative; z-index:1;
-    }
-    footer span { color:rgba(212,175,55,.5); }
-
-    /* ─── SCROLL ANIMATIONS ──────────────────────────────── */
-    .reveal {
-      opacity:0; transform:translateY(36px);
-      transition: opacity .7s ease, transform .7s ease;
-    }
-    .reveal.visible { opacity:1; transform:translateY(0); }
-    .reveal-left { opacity:0; transform:translateX(-36px); transition:opacity .7s ease,transform .7s ease; }
-    .reveal-left.visible { opacity:1; transform:translateX(0); }
-    .reveal-right { opacity:0; transform:translateX(36px); transition:opacity .7s ease,transform .7s ease; }
-    .reveal-right.visible { opacity:1; transform:translateX(0); }
-
-    /* Stagger children */
-    .stagger > * { opacity:0; transform:translateY(28px); transition:opacity .6s ease,transform .6s ease; }
-    .stagger.visible > *:nth-child(1){transition-delay:.05s}
-    .stagger.visible > *:nth-child(2){transition-delay:.15s}
-    .stagger.visible > *:nth-child(3){transition-delay:.25s}
-    .stagger.visible > *:nth-child(4){transition-delay:.35s}
-    .stagger.visible > *:nth-child(5){transition-delay:.45s}
-    .stagger.visible > *:nth-child(6){transition-delay:.55s}
-    .stagger.visible > * { opacity:1; transform:translateY(0); }
-
-    /* ─── HERO ANIMATIONS ────────────────────────────────── */
-    @keyframes fadeDown { from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:translateY(0)} }
-    @keyframes fadeIn   { from{opacity:0}to{opacity:1} }
-
-    /* ─── FLOATING PARTICLES (circuit nodes) ─────────────── */
-    .particles { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
-    .particle {
-      position:absolute;
-      width:4px; height:4px; border-radius:50%;
-      background:var(--gold);
-      box-shadow:0 0 8px var(--gold);
-      animation: floatParticle var(--dur,8s) var(--delay,0s) ease-in-out infinite;
-      opacity:.6;
-    }
-    @keyframes floatParticle {
-      0%   { transform:translateY(0) translateX(0); opacity:.6; }
-      33%  { transform:translateY(-20px) translateX(12px); opacity:.3; }
-      66%  { transform:translateY(-8px) translateX(-8px); opacity:.7; }
-      100% { transform:translateY(0) translateX(0); opacity:.6; }
-    }
-
-    /* ─── PCB SKILL NODES ────────────────────────────────── */
-    .skill-node {
-      cursor:default;
-      transition:filter .3s;
-    }
-    .skill-node:hover .node-circle { filter:brightness(1.4); }
-    .skill-node:hover .node-label { fill:#fff; }
-
-    /* Mobile nav toggle */
-    .nav-toggle { display:none; background:none; border:1px solid rgba(212,175,55,.4); 
-      color:var(--gold); padding:.3rem .7rem; cursor:pointer; border-radius:3px;
-      font-family:'Share Tech Mono',monospace; font-size:.8rem; }
-    @media(max-width:640px){
-      .nav-toggle{display:block;}
-      nav ul { display:none; position:absolute; top:100%; left:0; right:0;
-        background:rgba(10,41,21,.97); flex-direction:column; padding:1rem 2.5rem;
-        border-bottom:1px solid rgba(212,175,55,.2); gap:1rem; }
-      nav ul.open{display:flex;}
-    }
-  </style>
+  @media (max-width: 600px) {
+    body { font-size: 13px; }
+    #output { padding: 10px 10px 2px; }
+    #inputline { padding: 6px 10px 8px; }
+    .ascii { font-size: 8px; }
+    .panel { font-size: 11px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cursor { animation: none; }
+    body::before { display: none; }
+  }
+</style>
 </head>
 <body>
-
-<!-- ═══════════════════════════════ NAV ════════════════════════════════ -->
-<nav>
-  <div class="logo">⚡ EE_PORT</div>
-  <button class="nav-toggle" onclick="toggleNav()">MENU</button>
-  <ul id="nav-list">
-    <li><a href="#about"><span class="nav-dot"></span>ABOUT</a></li>
-    <li><a href="#skills"><span class="nav-dot"></span>SKILLS</a></li>
-    <li><a href="#interests"><span class="nav-dot"></span>INTERESTS</a></li>
-    <li><a href="#projects"><span class="nav-dot"></span>PROJECTS</a></li>
-    <li><a href="#contact"><span class="nav-dot"></span>CONTACT</a></li>
-  </ul>
-</nav>
-
-<!-- ═══════════════════════════════ HERO ═══════════════════════════════ -->
-<section id="hero">
-  <!-- Floating particles -->
-  <div class="particles" id="particles"></div>
-
-  <!-- PCB chip silhouette SVG -->
-  <svg class="chip-bg" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <rect x="80" y="80" width="240" height="240" rx="8" stroke="#d4af37" stroke-width="3"/>
-    <!-- pins left -->
-    <line x1="80" y1="120" x2="30" y2="120" stroke="#d4af37" stroke-width="4"/>
-    <line x1="80" y1="150" x2="30" y2="150" stroke="#d4af37" stroke-width="4"/>
-    <line x1="80" y1="180" x2="30" y2="180" stroke="#d4af37" stroke-width="4"/>
-    <line x1="80" y1="210" x2="30" y2="210" stroke="#d4af37" stroke-width="4"/>
-    <line x1="80" y1="240" x2="30" y2="240" stroke="#d4af37" stroke-width="4"/>
-    <line x1="80" y1="270" x2="30" y2="270" stroke="#d4af37" stroke-width="4"/>
-    <!-- pins right -->
-    <line x1="320" y1="120" x2="370" y2="120" stroke="#d4af37" stroke-width="4"/>
-    <line x1="320" y1="150" x2="370" y2="150" stroke="#d4af37" stroke-width="4"/>
-    <line x1="320" y1="180" x2="370" y2="180" stroke="#d4af37" stroke-width="4"/>
-    <line x1="320" y1="210" x2="370" y2="210" stroke="#d4af37" stroke-width="4"/>
-    <line x1="320" y1="240" x2="370" y2="240" stroke="#d4af37" stroke-width="4"/>
-    <line x1="320" y1="270" x2="370" y2="270" stroke="#d4af37" stroke-width="4"/>
-    <!-- pins top -->
-    <line x1="130" y1="80" x2="130" y2="30" stroke="#d4af37" stroke-width="4"/>
-    <line x1="165" y1="80" x2="165" y2="30" stroke="#d4af37" stroke-width="4"/>
-    <line x1="200" y1="80" x2="200" y2="30" stroke="#d4af37" stroke-width="4"/>
-    <line x1="235" y1="80" x2="235" y2="30" stroke="#d4af37" stroke-width="4"/>
-    <line x1="270" y1="80" x2="270" y2="30" stroke="#d4af37" stroke-width="4"/>
-    <!-- pins bottom -->
-    <line x1="130" y1="320" x2="130" y2="370" stroke="#d4af37" stroke-width="4"/>
-    <line x1="165" y1="320" x2="165" y2="370" stroke="#d4af37" stroke-width="4"/>
-    <line x1="200" y1="320" x2="200" y2="370" stroke="#d4af37" stroke-width="4"/>
-    <line x1="235" y1="320" x2="235" y2="370" stroke="#d4af37" stroke-width="4"/>
-    <line x1="270" y1="320" x2="270" y2="370" stroke="#d4af37" stroke-width="4"/>
-    <!-- inner detail -->
-    <rect x="120" y="120" width="160" height="160" rx="4" stroke="#d4af37" stroke-width="1.5" stroke-dasharray="6 4"/>
-    <circle cx="200" cy="200" r="30" stroke="#d4af37" stroke-width="1.5"/>
-    <text x="200" y="205" text-anchor="middle" font-family="monospace" font-size="14" fill="#d4af37">μC</text>
-    <!-- notch -->
-    <circle cx="100" cy="100" r="6" fill="#d4af37" opacity=".8"/>
-  </svg>
-
-  <div class="hero-inner">
-    <div class="hero-tag">// B.Tech EE @ CUK — EST. 2025</div>
-    <h1 class="hero-name">Bibek<span> Kumar Roy Barman</span></h1>
-    <p class="hero-sub" id="hero-sub">EE '29 | Embedded Systems &amp; Hardware Design<span class="cursor">_</span></p>
-    <div class="hero-btns">
-      <a href="#projects" class="btn-primary">VIEW PROJECTS</a>
-      <a href="#contact" class="btn-outline">CONTACT</a>
+  <div id="terminal">
+    <div id="topbar">
+      <span><span class="dot">●</span> <span class="bold">portfolio</span> <span class="seg">v1.1</span></span>
+      <span class="mid">visitor@github<span class="seg">:</span>~</span>
+      <span class="clk" id="clock">--:--:--</span>
+    </div>
+    <div id="output" aria-live="polite"></div>
+    <div id="inputline">
+      <span id="prompt"><span class="user">visitor</span><span class="at">@</span><span class="host">portfolio</span><span class="c-dim">:</span><span class="path">~</span><span class="c-dim">$</span></span>
+      <input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off"
+             spellcheck="false" aria-label="terminal command input" />
+    </div>
+    <div id="bottombar">
+      <b>help</b> commands · <b>Tab</b> autocomplete · <b>↑/↓</b> history · <b>Ctrl+L</b> clear · <b>me</b> dashboard
     </div>
   </div>
 
-  <div class="scroll-cue">
-    <span>SCROLL</span>
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d4af37" stroke-width="2">
-      <polyline points="6 9 12 15 18 9"/>
-    </svg>
-  </div>
-</section>
-
-<!-- ═══════════════════════════════ ABOUT ══════════════════════════════ -->
-<section id="about">
-  <div class="container">
-    <p class="section-label reveal">// SECTION_01</p>
-    <h2 class="section-title reveal">About Me</h2>
-    <div class="section-rule reveal"></div>
-    <div class="about-grid">
-      <div class="about-img-wrap reveal-left">
-        <img
-          src="https://avatars.githubusercontent.com/u/244920480?v=4"
-          alt="Bibek Kumar Roy Barman — GitHub profile avatar"
-          loading="lazy"
-          style="object-fit:cover;aspect-ratio:1/1;"
-        />
-        <span class="corner tl"></span>
-        <span class="corner tr"></span>
-        <span class="corner bl"></span>
-        <span class="corner br"></span>
-      </div>
-      <div class="about-text reveal-right">
-        <p>
-          Hi — I'm <span>Bibek Kumar Roy Barman</span>, an Electrical Engineering student 
-          based in <span>Kalaburagi, Karnataka, India</span>, pursuing my <span>B.Tech in Electrical 
-          Engineering</span> at the <span>Central University of Karnataka</span> (Class of <span>'29</span>).
-          I'm on a journey to become a <span>VLSI &amp; Semiconductor Engineer</span>.
-        </p>
-        <p>
-          My focus areas include <span>Embedded Systems</span>, <span>IoT</span>, 
-          <span>Battery Management Systems</span>, and <span>circuit analysis</span>. 
-          I love translating hardware logic into clean, efficient <span>C</span> and 
-          <span>Python</span> code — and designing PCBs to bring those ideas to life.
-        </p>
-        <p>
-          When I'm not polishing schematics or writing firmware, I'm simulating 
-          <span>MPPT algorithms</span> for solar systems, building 
-          <span>microclimate monitors</span>, or exploring the world of 
-          <span>semiconductor design</span>.
-        </p>
-        <div class="stat-row stagger">
-          <div class="stat-box">
-            <div class="num">11</div>
-            <div class="lbl">GITHUB REPOS</div>
-          </div>
-          <div class="stat-box">
-            <div class="num">3</div>
-            <div class="lbl">KEY LANGS</div>
-          </div>
-          <div class="stat-box">
-            <div class="num">5</div>
-            <div class="lbl">PINNED SW</div>
-          </div>
-          <div class="stat-box">
-            <div class="num">∞</div>
-            <div class="lbl">CURIOSITY</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══════════════════════════════ SKILLS ═════════════════════════════ -->
-<section id="skills">
-  <div class="container">
-    <p class="section-label reveal">// SECTION_02</p>
-    <h2 class="section-title reveal">Skills — Circuit Diagram</h2>
-    <div class="section-rule reveal"></div>
-    <p class="mono reveal" style="font-size:.8rem;color:var(--dim);margin-bottom:2rem;letter-spacing:.08em;">
-      /* Hover nodes to highlight — each node is a proficiency connection */
-    </p>
-    <div class="circuit-canvas-wrap reveal">
-      <!-- SKILL CIRCUIT SVG -->
-      <svg class="circuit-svg" viewBox="0 0 860 380" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <!-- grid faint lines -->
-        <defs>
-          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(212,175,55,0.06)" stroke-width="1"/>
-          </pattern>
-          <filter id="glow">
-            <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
-            <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-        </defs>
-        <rect width="860" height="380" fill="url(#grid)"/>
-
-        <!-- Power rail top -->
-        <line x1="30" y1="40" x2="830" y2="40" stroke="#d4af37" stroke-width="1.5" stroke-dasharray="6 3" opacity=".3"/>
-        <text x="32" y="35" font-family="'Share Tech Mono'" font-size="10" fill="rgba(212,175,55,.45)" letter-spacing="2">VCC (+5V)</text>
-        <!-- GND rail bottom -->
-        <line x1="30" y1="340" x2="830" y2="340" stroke="#d4af37" stroke-width="1.5" stroke-dasharray="6 3" opacity=".3"/>
-        <text x="32" y="355" font-family="'Share Tech Mono'" font-size="10" fill="rgba(212,175,55,.45)" letter-spacing="2">GND</text>
-
-        <!-- ── CENTRAL MCU BLOCK ── -->
-        <rect x="330" y="130" width="200" height="120" rx="6"
-          fill="#0f3d1c" stroke="#d4af37" stroke-width="1.8"/>
-        <!-- inner detail lines -->
-        <line x1="330" y1="160" x2="530" y2="160" stroke="rgba(212,175,55,.15)" stroke-width="1"/>
-        <line x1="330" y1="220" x2="530" y2="220" stroke="rgba(212,175,55,.15)" stroke-width="1"/>
-        <text x="430" y="153" text-anchor="middle" font-family="'Share Tech Mono'" font-size="9" fill="rgba(212,175,55,.5)" letter-spacing="3">PART NO.</text>
-        <text x="430" y="163" text-anchor="middle" font-family="'Share Tech Mono'" font-size="8" fill="rgba(212,175,55,.35)">EE-CORE-2025</text>
-        <text x="430" y="198" text-anchor="middle" font-family="'Orbitron'" font-size="14" fill="#d4af37" font-weight="700" letter-spacing="2">CORE</text>
-        <text x="430" y="215" text-anchor="middle" font-family="'Share Tech Mono'" font-size="9" fill="rgba(240,244,240,.5)" letter-spacing="1.5">BIBEK ROYBARMAN</text>
-        <text x="430" y="235" text-anchor="middle" font-family="'Share Tech Mono'" font-size="8" fill="rgba(212,175,55,.4)">EE ʼ29</text>
-        <!-- notch -->
-        <circle cx="346" cy="146" r="5" fill="#d4af37" opacity=".6"/>
-
-        <!-- Vertical lines to power rails from MCU -->
-        <line x1="430" y1="40" x2="430" y2="130" stroke="rgba(212,175,55,.25)" stroke-width="1.2"/>
-        <line x1="430" y1="250" x2="430" y2="340" stroke="rgba(212,175,55,.25)" stroke-width="1.2"/>
-
-        <!-- ── TRACES (horizontal + right-angle routing) ── -->
-        <!-- C trace -->
-        <polyline points="140,190 330,190" stroke="#d4af37" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
-        <!-- Python trace -->
-        <polyline points="140,140 280,140 280,165 330,165" stroke="#d4af37" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
-        <!-- C trace -->
-        <polyline points="140,250 280,250 280,220 330,220" stroke="#d4af37" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
-        <!-- KiCAD trace -->
-        <polyline points="140,310 200,310 200,300 290,300 290,240 330,240" stroke="#d4af37" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
-        <!-- TypeScript trace -->
-        <polyline points="720,165 530,165" stroke="#d4af37" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
-        <!-- Circuit Solver trace -->
-        <polyline points="720,190 580,190 580,190 530,190" stroke="#d4af37" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
-        <!-- MPPT trace -->
-        <polyline points="720,220 580,220 580,220 530,220" stroke="#d4af37" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
-        <!-- PCB trace -->
-        <polyline points="720,250 660,250 660,240 530,240" stroke="#d4af37" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
-
-        <!-- Trace junction dots -->
-        <circle cx="280" cy="165" r="3" fill="#d4af37" opacity=".8"/>
-        <circle cx="280" cy="220" r="3" fill="#d4af37" opacity=".8"/>
-        <circle cx="290" cy="240" r="3" fill="#d4af37" opacity=".8"/>
-        <circle cx="580" cy="190" r="3" fill="#d4af37" opacity=".8"/>
-        <circle cx="580" cy="220" r="3" fill="#d4af37" opacity=".8"/>
-        <circle cx="660" cy="240" r="3" fill="#d4af37" opacity=".8"/>
-
-        <!-- Resistor symbols on some traces -->
-        <!-- R1 on C trace -->
-        <rect x="215" y="184" width="30" height="12" rx="2" fill="#0a2915" stroke="rgba(212,175,55,.6)" stroke-width="1.2"/>
-        <text x="230" y="193" text-anchor="middle" font-family="'Share Tech Mono'" font-size="7" fill="rgba(212,175,55,.7)">R1</text>
-        <!-- R2 on Python -->
-        <rect x="215" y="134" width="30" height="12" rx="2" fill="#0a2915" stroke="rgba(212,175,55,.6)" stroke-width="1.2"/>
-        <text x="230" y="143" text-anchor="middle" font-family="'Share Tech Mono'" font-size="7" fill="rgba(212,175,55,.7)">R2</text>
-        <!-- R3 on TypeScript -->
-        <rect x="615" y="159" width="30" height="12" rx="2" fill="#0a2915" stroke="rgba(212,175,55,.6)" stroke-width="1.2"/>
-        <text x="630" y="168" text-anchor="middle" font-family="'Share Tech Mono'" font-size="7" fill="rgba(212,175,55,.7)">R3</text>
-
-        <!-- ── SKILL NODES (left side) ── -->
-        <!-- C++ -->
-        <g class="skill-node" id="node-cpp">
-          <circle class="node-circle" cx="100" cy="190" r="36" fill="#0f3d1c" stroke="#d4af37" stroke-width="2" filter="url(#glow)"/>
-          <circle cx="100" cy="190" r="28" fill="none" stroke="rgba(212,175,55,.25)" stroke-width="1" stroke-dasharray="4 3"/>
-          <text x="100" y="186" text-anchor="middle" font-family="'Orbitron'" font-size="12" fill="#d4af37" font-weight="700">C++</text>
-          <text x="100" y="200" text-anchor="middle" font-family="'Share Tech Mono'" font-size="7.5" fill="rgba(240,244,240,.6)" letter-spacing="1">HARDWARE</text>
-          <line x1="100" y1="40" x2="100" y2="154" stroke="rgba(212,175,55,.2)" stroke-width="1"/>
-          <line x1="100" y1="226" x2="100" y2="340" stroke="rgba(212,175,55,.2)" stroke-width="1"/>
-        </g>
-        <!-- Python -->
-        <g class="skill-node" id="node-py">
-          <circle class="node-circle" cx="100" cy="100" r="36" fill="#0f3d1c" stroke="#d4af37" stroke-width="2" filter="url(#glow)"/>
-          <circle cx="100" cy="100" r="28" fill="none" stroke="rgba(212,175,55,.25)" stroke-width="1" stroke-dasharray="4 3"/>
-          <text x="100" y="97" text-anchor="middle" font-family="'Orbitron'" font-size="9" fill="#d4af37" font-weight="700">PYTHON</text>
-          <text x="100" y="110" text-anchor="middle" font-family="'Share Tech Mono'" font-size="7.5" fill="rgba(240,244,240,.6)" letter-spacing="1">ADVANCED</text>
-        </g>
-        <!-- C -->
-        <g class="skill-node" id="node-c">
-          <circle class="node-circle" cx="100" cy="270" r="36" fill="#0f3d1c" stroke="#d4af37" stroke-width="2" filter="url(#glow)"/>
-          <circle cx="100" cy="270" r="28" fill="none" stroke="rgba(212,175,55,.25)" stroke-width="1" stroke-dasharray="4 3"/>
-          <text x="100" y="267" text-anchor="middle" font-family="'Orbitron'" font-size="15" fill="#d4af37" font-weight="700">C</text>
-          <text x="100" y="280" text-anchor="middle" font-family="'Share Tech Mono'" font-size="7.5" fill="rgba(240,244,240,.6)" letter-spacing="1">HARDWARE LOGIC</text>
-        </g>
-        <!-- KiCAD -->
-        <g class="skill-node" id="node-kicad">
-          <circle class="node-circle" cx="100" cy="340" r="36" fill="#0f3d1c" stroke="#d4af37" stroke-width="2" filter="url(#glow)"/>
-          <circle cx="100" cy="340" r="28" fill="none" stroke="rgba(212,175,55,.25)" stroke-width="1" stroke-dasharray="4 3"/>
-          <text x="100" y="337" text-anchor="middle" font-family="'Orbitron'" font-size="9" fill="#d4af37" font-weight="700">KiCAD</text>
-          <text x="100" y="350" text-anchor="middle" font-family="'Share Tech Mono'" font-size="7.5" fill="rgba(240,244,240,.6)" letter-spacing="1">DESIGNING</text>
-        </g>
-
-        <!-- ── SKILL NODES (right side) ── -->
-        <!-- TypeScript -->
-        <g class="skill-node" id="node-ts">
-          <circle class="node-circle" cx="760" cy="140" r="36" fill="#0f3d1c" stroke="#d4af37" stroke-width="2" filter="url(#glow)"/>
-          <circle cx="760" cy="140" r="28" fill="none" stroke="rgba(212,175,55,.25)" stroke-width="1" stroke-dasharray="4 3"/>
-          <text x="760" y="137" text-anchor="middle" font-family="'Orbitron'" font-size="10" fill="#d4af37" font-weight="700">TS/JS</text>
-          <text x="760" y="150" text-anchor="middle" font-family="'Share Tech Mono'" font-size="7.5" fill="rgba(240,244,240,.6)" letter-spacing="1">FULLSTACK</text>
-          <line x1="760" y1="40" x2="760" y2="104" stroke="rgba(212,175,55,.2)" stroke-width="1"/>
-        </g>
-        <!-- Circuit Solver -->
-        <g class="skill-node" id="node-csolver">
-          <circle class="node-circle" cx="760" cy="210" r="36" fill="#0f3d1c" stroke="#d4af37" stroke-width="2" filter="url(#glow)"/>
-          <circle cx="760" cy="210" r="28" fill="none" stroke="rgba(212,175,55,.25)" stroke-width="1" stroke-dasharray="4 3"/>
-          <text x="760" y="207" text-anchor="middle" font-family="'Orbitron'" font-size="9.5" fill="#d4af37" font-weight="700">KCL SOLVER</text>
-          <text x="760" y="220" text-anchor="middle" font-family="'Share Tech Mono'" font-size="7.5" fill="rgba(240,244,240,.6)" letter-spacing="1">NODAL ANALYSIS</text>
-        </g>
-        <!-- MPPT -->
-        <g class="skill-node" id="node-mppt">
-          <circle class="node-circle" cx="760" cy="280" r="36" fill="#0f3d1c" stroke="#d4af37" stroke-width="2" filter="url(#glow)"/>
-          <circle cx="760" cy="280" r="28" fill="none" stroke="rgba(212,175,55,.25)" stroke-width="1" stroke-dasharray="4 3"/>
-          <text x="760" y="277" text-anchor="middle" font-family="'Orbitron'" font-size="9" fill="#d4af37" font-weight="700">MPPT</text>
-          <text x="760" y="290" text-anchor="middle" font-family="'Share Tech Mono'" font-size="7.5" fill="rgba(240,244,240,.6)" letter-spacing="1">SOLAR ALGOS</text>
-          <line x1="760" y1="316" x2="760" y2="340" stroke="rgba(212,175,55,.2)" stroke-width="1"/>
-        </g>
-        <!-- PCB Design -->
-        <g class="skill-node" id="node-pcb">
-          <circle class="node-circle" cx="760" cy="340" r="36" fill="#0f3d1c" stroke="#d4af37" stroke-width="2" filter="url(#glow)"/>
-          <circle cx="760" cy="340" r="28" fill="none" stroke="rgba(212,175,55,.25)" stroke-width="1" stroke-dasharray="4 3"/>
-          <text x="760" y="337" text-anchor="middle" font-family="'Orbitron'" font-size="9" fill="#d4af37" font-weight="700">PCB</text>
-          <text x="760" y="350" text-anchor="middle" font-family="'Share Tech Mono'" font-size="7.5" fill="rgba(240,244,240,.6)" letter-spacing="1">KICAD DESIGN</text>
-        </g>
-
-        <!-- capacitor symbols -->
-        <line x1="425" y1="60" x2="425" y2="76" stroke="rgba(212,175,55,.5)" stroke-width="1.5"/>
-        <line x1="415" y1="76" x2="435" y2="76" stroke="rgba(212,175,55,.7)" stroke-width="2"/>
-        <line x1="415" y1="80" x2="435" y2="80" stroke="rgba(212,175,55,.7)" stroke-width="2"/>
-        <line x1="425" y1="80" x2="425" y2="96" stroke="rgba(212,175,55,.5)" stroke-width="1.5"/>
-        <text x="440" y="82" font-family="'Share Tech Mono'" font-size="8" fill="rgba(212,175,55,.5)">C1</text>
-      </svg>
-    </div>
-  </div>
-</section>
-
-<!-- ═══════════════════════════════ INTERESTS ══════════════════════════ -->
-<section id="interests">
-  <div class="container">
-    <p class="section-label reveal">// SECTION_03</p>
-    <h2 class="section-title reveal">Interests</h2>
-    <div class="section-rule reveal"></div>
-    <div class="interests-grid stagger">
-
-      <div class="interest-card">
-        <div class="ic-label">INT_0x01 ► DOMAIN</div>
-        <div class="ic-icon">🔬</div>
-        <div class="ic-title">VLSI Design</div>
-        <div class="ic-desc">
-          Fascinated by very-large-scale integration — from transistor-level MOSFET physics 
-          to full-chip floorplanning. Interested in low-power CMOS digital design and 
-          exploring node shrinks below 7nm.
-        </div>
-        <div class="trace-deco">0xFF ── ─── ── 0x00</div>
-      </div>
-
-      <div class="interest-card">
-        <div class="ic-label">INT_0x02 ► DOMAIN</div>
-        <div class="ic-icon">📡</div>
-        <div class="ic-title">Internet of Things</div>
-        <div class="ic-desc">
-          Building connected, sensor-driven systems using microcontrollers (ESP32, STM32) 
-          with MQTT/CoAP protocols. Passionate about edge inference and ultra-low-power 
-          wireless design for IoT nodes.
-        </div>
-        <div class="trace-deco">SDA ──┤ SCL ──┤ INT</div>
-      </div>
-
-      <div class="interest-card">
-        <div class="ic-label">INT_0x03 ► DOMAIN</div>
-        <div class="ic-icon">🔋</div>
-        <div class="ic-title">Battery Management Systems</div>
-        <div class="ic-desc">
-          Deep interest in BMS architecture — cell balancing, SOC/SOH estimation, thermal 
-          protection circuits, and the power electronics behind Li-ion and LiFePO₄
-          battery packs for EVs and portable devices.
-        </div>
-        <div class="trace-deco">VCC ─── PWM ─── GND</div>
-      </div>
-
-    </div>
-  </div>
-</section>
-
-<!-- ═══════════════════════════════ PROJECTS ════════════════════════════ -->
-<section id="projects">
-  <div class="container">
-    <p class="section-label reveal">// SECTION_04</p>
-    <h2 class="section-title reveal">Projects — Datasheet View</h2>
-    <div class="section-rule reveal"></div>
-    <div class="projects-grid stagger">
-
-      <!-- CARD 1 -->
-      <div class="project-card">
-        <div class="card-pins">
-          <div class="pin"></div><div class="pin"></div><div class="pin"></div>
-          <div class="pin"></div><div class="pin"></div><div class="pin"></div>
-          <div class="pin"></div><div class="pin"></div>
-        </div>
-        <div class="card-pins-right">
-          <div class="pin-r"></div><div class="pin-r"></div><div class="pin-r"></div>
-          <div class="pin-r"></div><div class="pin-r"></div><div class="pin-r"></div>
-          <div class="pin-r"></div><div class="pin-r"></div>
-        </div>
-        <div class="card-header-bar">
-          <span class="card-part-num">PRJ-001 / SOLAR-MPPT</span>
-          <span class="card-rev">REV A</span>
-        </div>
-        <div class="card-body">
-          <div class="card-chip-icon">☀️</div>
-          <div class="card-title">Solar MPPT Algorithms</div>
-          <div class="card-desc">
-            Simulates and compares different Maximum Power Point Tracking (MPPT) 
-            algorithms for solar panels under varying environmental conditions — 
-            evaluating efficiency, tracking speed, and response to irradiance 
-            and temperature changes.
-          </div>
-          <div class="card-tags">
-            <span class="tag">TypeScript</span>
-            <span class="tag">MPPT</span>
-            <span class="tag">Solar</span>
-            <span class="tag">Simulation</span>
-          </div>
-          <div class="card-status">
-            <span class="status-dot"></span> PUBLISHED — 1 ⭐
-          </div>
-        </div>
-        <div class="card-footer">
-          <span class="mono" style="font-size:.65rem;color:rgba(212,175,55,.4)">P&O · INC · PSO</span>
-          <a href="https://github.com/bibek-roybarman/solar-mppt-algo" target="_blank" class="card-link">VIEW →</a>
-        </div>
-      </div>
-
-      <!-- CARD 2 -->
-      <div class="project-card">
-        <div class="card-pins">
-          <div class="pin"></div><div class="pin"></div><div class="pin"></div>
-          <div class="pin"></div><div class="pin"></div><div class="pin"></div>
-          <div class="pin"></div>
-        </div>
-        <div class="card-pins-right">
-          <div class="pin-r"></div><div class="pin-r"></div><div class="pin-r"></div>
-          <div class="pin-r"></div><div class="pin-r"></div><div class="pin-r"></div>
-          <div class="pin-r"></div>
-        </div>
-        <div class="card-header-bar">
-          <span class="card-part-num">PRJ-002 / NODE-SOLV</span>
-          <span class="card-rev">REV A</span>
-        </div>
-        <div class="card-body">
-          <div class="card-chip-icon">⚡</div>
-          <div class="card-title">Nodal Analysis Circuit Solver</div>
-          <div class="card-desc">
-            A systematic circuit analysis tool applying Kirchhoff's Current Law (KCL) 
-            at each node to build and solve a system of linear equations — automating 
-            nodal analysis for DC circuits directly through MATLAB.
-          </div>
-          <div class="card-tags">
-            <span class="tag">TypeScript</span>
-            <span class="tag">KCL</span>
-            <span class="tag">Circuit</span>
-            <span class="tag">Linear Algebra</span>
-          </div>
-          <div class="card-status">
-            <span class="status-dot"></span> PUBLISHED — 1 ⭐
-          </div>
-        </div>
-        <div class="card-footer">
-          <span class="mono" style="font-size:.65rem;color:rgba(212,175,55,.4)">KCL · Node Voltages</span>
-          <a href="https://github.com/bibek-roybarman/node-analysis-circuit-solver" target="_blank" class="card-link">VIEW →</a>
-        </div>
-      </div>
-
-      <!-- CARD 3 -->
-      <div class="project-card">
-        <div class="card-pins">
-          <div class="pin"></div><div class="pin"></div><div class="pin"></div>
-          <div class="pin"></div><div class="pin"></div><div class="pin"></div>
-          <div class="pin"></div><div class="pin"></div><div class="pin"></div>
-        </div>
-        <div class="card-pins-right">
-          <div class="pin-r"></div><div class="pin-r"></div><div class="pin-r"></div>
-          <div class="pin-r"></div><div class="pin-r"></div><div class="pin-r"></div>
-          <div class="pin-r"></div><div class="pin-r"></div><div class="pin-r"></div>
-        </div>
-        <div class="card-header-bar">
-          <span class="card-part-num">PRJ-003 / TERRARIUM</span>
-          <span class="card-rev">REV A</span>
-        </div>
-        <div class="card-body">
-          <div class="card-chip-icon">🌱</div>
-          <div class="card-title">Microclimate Terrarium</div>
-          <div class="card-desc">
-            A closed-loop microclimate monitoring and automated irrigation system for a 
-            terrarium — integrating environmental data collection (temperature, humidity, 
-            soil moisture) with physical hardware actuation for automated watering.
-          </div>
-          <div class="card-tags">
-            <span class="tag">C++</span>
-            <span class="tag">IoT</span>
-            <span class="tag">Sensors</span>
-            <span class="tag">Control</span>
-          </div>
-          <div class="card-status">
-            <span class="status-dot"></span> PUBLISHED — 1 ⭐
-          </div>
-        </div>
-        <div class="card-footer">
-          <span class="mono" style="font-size:.65rem;color:rgba(212,175,55,.4)">Closed-loop · PWM</span>
-          <a href="https://github.com/bibek-roybarman/bibek-terrarium" target="_blank" class="card-link">VIEW →</a>
-        </div>
-      </div>
-
-      <!-- CARD 4 -->
-      <div class="project-card">
-        <div class="card-pins">
-          <div class="pin"></div><div class="pin"></div><div class="pin"></div>
-          <div class="pin"></div><div class="pin"></div><div class="pin"></div>
-        </div>
-        <div class="card-pins-right">
-          <div class="pin-r"></div><div class="pin-r"></div><div class="pin-r"></div>
-          <div class="pin-r"></div><div class="pin-r"></div><div class="pin-r"></div>
-        </div>
-        <div class="card-header-bar">
-          <span class="card-part-num">PRJ-004 / E-COMM-ANALYZER</span>
-          <span class="card-rev">REV A</span>
-        </div>
-        <div class="card-body">
-          <div class="card-chip-icon">📊</div>
-          <div class="card-title">E-Commerce Sales Analyzer</div>
-          <div class="card-desc">
-            A powerful Python-based data analysis tool that transforms raw e-commerce 
-            order history into meaningful visual insights — covering regional sales, 
-            product category breakdowns, and quarterly revenue trends.
-          </div>
-          <div class="card-tags">
-            <span class="tag">TypeScript</span>
-            <span class="tag">Python</span>
-            <span class="tag">Data</span>
-            <span class="tag">Analytics</span>
-          </div>
-          <div class="card-status">
-            <span class="status-dot"></span> PUBLISHED — 1 ⭐
-          </div>
-        </div>
-        <div class="card-footer">
-          <span class="mono" style="font-size:.65rem;color:rgba(212,175,55,.4)">Sales · Regions · Qtr</span>
-          <a href="https://github.com/bibek-roybarman/e-commerce-sales-performance-analyzer" target="_blank" class="card-link">VIEW →</a>
-        </div>
-      </div>
-
-      <!-- CARD 5 -->
-      <div class="project-card">
-        <div class="card-pins">
-          <div class="pin"></div><div class="pin"></div><div class="pin"></div>
-          <div class="pin"></div><div class="pin"></div>
-        </div>
-        <div class="card-pins-right">
-          <div class="pin-r"></div><div class="pin-r"></div><div class="pin-r"></div>
-          <div class="pin-r"></div><div class="pin-r"></div>
-        </div>
-        <div class="card-header-bar">
-          <span class="card-part-num">PRJ-005 / EXP-TRACKR</span>
-          <span class="card-rev">REV B</span>
-        </div>
-        <div class="card-body">
-          <div class="card-chip-icon">💳</div>
-          <div class="card-title">Student Expense Tracker</div>
-          <div class="card-desc">
-            A comprehensive full-stack web application for students to track expenses, 
-            manage budgets, and gain insights into their spending habits — built with 
-            a modern JavaScript toolchain and persistent data storage.
-          </div>
-          <div class="card-tags">
-            <span class="tag">TypeScript</span>
-            <span class="tag">Full-stack</span>
-            <span class="tag">Budget</span>
-            <span class="tag">Web App</span>
-          </div>
-          <div class="card-status">
-            <span class="status-dot"></span> PUBLISHED — 1 ⭐
-          </div>
-        </div>
-        <div class="card-footer">
-          <span class="mono" style="font-size:.65rem;color:rgba(212,175,55,.4)">Fullstack · CRUD</span>
-          <a href="https://github.com/bibek-roybarman/student-expence-trkr" target="_blank" class="card-link">VIEW →</a>
-        </div>
-      </div>
-
-      <!-- CARD 6 -->
-      <div class="project-card">
-        <div class="card-pins">
-          <div class="pin"></div><div class="pin"></div><div class="pin"></div>
-          <div class="pin"></div><div class="pin"></div><div class="pin"></div>
-          <div class="pin"></div>
-        </div>
-        <div class="card-pins-right">
-          <div class="pin-r"></div><div class="pin-r"></div><div class="pin-r"></div>
-          <div class="pin-r"></div><div class="pin-r"></div><div class="pin-r"></div>
-          <div class="pin-r"></div>
-        </div>
-        <div class="card-header-bar">
-          <span class="card-part-num">PRJ-006 / OHMWORKS</span>
-          <span class="card-rev">REV B</span>
-        </div>
-        <div class="card-body">
-          <div class="card-chip-icon">🔧</div>
-          <div class="card-title">OhmWorks Circuit Editor</div>
-          <div class="card-desc">
-            An interactive circuit editor built with Python and Pygame — supports 
-            component placement, dragging, and terminal-based wiring. Currently under 
-            active development for simulating and visualizing circuits.
-          </div>
-          <div class="card-tags">
-            <span class="tag">Python</span>
-            <span class="tag">Pygame</span>
-            <span class="tag">Circuit</span>
-            <span class="tag">GUI</span>
-          </div>
-          <div class="card-status">
-            <span class="status-dot yellow"></span> ACTIVE DEVELOPMENT
-          </div>
-        </div>
-        <div class="card-footer">
-          <span class="mono" style="font-size:.65rem;color:rgba(212,175,55,.4)">Python · Pygame</span>
-          <a href="https://github.com/bibek-roybarman/OhmWorks" target="_blank" class="card-link">VIEW →</a>
-        </div>
-      </div>
-
-    </div><!-- /projects-grid -->
-  </div>
-</section>
-
-<!-- ═══════════════════════════════ CONTACT ═════════════════════════════ -->
-<section id="contact">
-  <div class="container">
-    <p class="section-label reveal" style="text-align:center">// SECTION_05</p>
-    <h2 class="section-title reveal" style="text-align:center">Let's Connect</h2>
-    <div class="section-rule reveal" style="margin:0 auto 3rem;"></div>
-    <div class="contact-wrap reveal">
-      <p>
-        Whether you're looking to collaborate on a hardware project, discuss VLSI research, 
-        or just talk embedded systems — my inbox is always open. I'm actively seeking 
-          <span style="color:var(--gold)">internships</span> and <span style="color:var(--gold)">VLSI/semiconductor</span> 
-          opportunities. Reach out anytime!
-      </p>
-      <div class="contact-links">
-        <a href="mailto:bibekroybarman@gmail.com" class="contact-link">
-          <span>✉</span> EMAIL
-        </a>
-        <a href="https://github.com/bibek-roybarman" target="_blank" class="contact-link">
-          <span>⌥</span> GITHUB
-        </a>
-        <a href="https://www.linkedin.com/in/bibek-kumar-roy-barman-25uelet014/" target="_blank" class="contact-link">
-          <span>in</span> LINKEDIN
-        </a>
-        <a href="#" class="contact-link">
-          <span>⬇</span> RESUME
-        </a>
-      </div>
-    </div>
-
-    <!-- Contact Form -->
-    <form class="contact-form reveal" onsubmit="handleForm(event)">
-      <div class="cf-row">
-        <input class="cf-input" type="text" placeholder="NAME" required />
-        <input class="cf-input" type="email" placeholder="EMAIL" required />
-      </div>
-      <input class="cf-input" type="text" placeholder="SUBJECT" />
-      <textarea class="cf-input" placeholder="MESSAGE"></textarea>
-      <button class="cf-submit" type="submit">TRANSMIT →</button>
-    </form>
-    <p id="form-msg" class="mono" style="text-align:center;margin-top:1rem;font-size:.8rem;color:var(--gold);display:none;">
-      ✓ MESSAGE QUEUED — Transmission successful.
-    </p>
-  </div>
-</section>
-
-<!-- ═══════════════════════════════ FOOTER ══════════════════════════════ -->
-<footer>
-  <span>// EE '29</span> — Bibek Kumar Roy Barman · Aspiring VLSI & Semiconductor Engineer ·
-  Built with <span>HTML/CSS/JS</span> · PCB Schematic Theme ·
-  <span>© 2025</span>
-</footer>
-
-<!-- ═══════════════════════════════ SCRIPTS ═════════════════════════════ -->
 <script>
-  /* ── NAV TOGGLE ──────────────────────────────────────── */
-  function toggleNav() {
-    document.getElementById('nav-list').classList.toggle('open');
-  }
-  // close on link click
-  document.querySelectorAll('#nav-list a').forEach(a => {
-    a.addEventListener('click', () => {
-      document.getElementById('nav-list').classList.remove('open');
-    });
-  });
+/* ================================================================
+   CONFIG — swap these placeholders for your real details
+   ================================================================ */
+const CONFIG = {
+  // >>> CHANGE ME <<<
+  name:          "Your Name",
+  role:          "Software Engineer · Builder of things",
+  githubUser:    "octocat",                                      // <- your GitHub username
+  linkedinUrl:   "https://www.linkedin.com/in/yourname",         // <- your LinkedIn
+  email:         "you@example.com",                              // <- your email (optional)
+  location:      "Earth",                                        // <- optional
+  githubToken:   "",        // optional fine-grained PAT → raises rate limit 60 → 5000/hr
 
-  /* ── PARTICLES ───────────────────────────────────────── */
-  (function spawnParticles() {
-    const wrap = document.getElementById('particles');
-    const count = 22;
-    for (let i = 0; i < count; i++) {
-      const p = document.createElement('div');
-      p.className = 'particle';
-      p.style.left   = Math.random() * 100 + '%';
-      p.style.top    = Math.random() * 100 + '%';
-      p.style.setProperty('--dur',   (6 + Math.random() * 8) + 's');
-      p.style.setProperty('--delay', (Math.random() * 5) + 's');
-      p.style.width  = (2 + Math.random() * 3) + 'px';
-      p.style.height = p.style.width;
-      wrap.appendChild(p);
-    }
-  })();
+  bio: "I build command-line tools, web apps, and the occasional weird side project. " +
+       "Currently exploring systems programming and developer experience.",
 
-  /* ── SCROLL REVEAL ───────────────────────────────────── */
-  const revealEls = document.querySelectorAll(
-    '.reveal, .reveal-left, .reveal-right, .stagger'
+  skills: [
+    "JavaScript", "TypeScript", "Python", "Go", "Rust",
+    "HTML/CSS", "Node.js", "React", "SQL", "Git", "Linux", "Docker"
+  ],
+
+  experience: [
+    { when: "2023 — now", role: "Software Engineer", org: "Acme Corp",
+      note: "Building developer tooling and internal platforms." },
+    { when: "2021 — 2023", role: "Frontend Developer", org: "Globex",
+      note: "Shipped the customer dashboard used by 50k+ users." }
+  ],
+
+  fallbackProjects: [
+    { name: "dotfiles",       desc: "My personal terminal setup.",         stars: 12, lang: "Shell" },
+    { name: "tiny-http",      desc: "A minimal HTTP server in ~300 lines.", stars: 47, lang: "Go" },
+    { name: "portfolio-term", desc: "This very terminal portfolio.",       stars: 8,  lang: "HTML" }
+  ]
+};
+
+/* ================================================================
+   Terminal engine
+   ================================================================ */
+const out      = document.getElementById("output");
+const cmd      = document.getElementById("cmd");
+const term     = document.getElementById("terminal");
+const promptEl = document.getElementById("prompt");
+
+let history = [];
+let histIdx = -1;
+let running = false;
+let githubCache = null;
+
+function esc(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+function line(html = "") {
+  const div = document.createElement("div");
+  div.innerHTML = html;
+  out.appendChild(div);
+  out.scrollTop = out.scrollHeight;
+  return div;
+}
+function raw(text) { line(esc(text)); }
+function visibleLen(html) {
+  const d = document.createElement("div");
+  d.innerHTML = html;
+  return (d.textContent || "").length;
+}
+
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+/* ================================================================
+   Bordered TUI panel (box-drawing)
+   ================================================================ */
+function panel(title, lines) {
+  const cw = Math.max(
+    visibleLen(title),
+    ...lines.map(visibleLen),
+    10
   );
-  const observer = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('visible');
-        observer.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.12 });
-  revealEls.forEach(el => observer.observe(el));
+  const inner = cw + 2; // 1 space padding each side
+  const top  = "┌" + "─".repeat(inner) + "┐";
+  const ttl  = "│ " + title + " ".repeat(Math.max(0, cw - visibleLen(title))) + " │";
+  const sep  = "├" + "─".repeat(inner) + "┤";
+  const body = lines.map(l =>
+    "│ " + l + " ".repeat(Math.max(0, cw - visibleLen(l))) + " │"
+  ).join("\n");
+  const bot  = "└" + "─".repeat(inner) + "┘";
+  return [top, ttl, sep, body, bot].join("\n");
+}
 
-  /* ── ACTIVE NAV HIGHLIGHT ────────────────────────────── */
-  const sections = document.querySelectorAll('section[id]');
-  const navLinks = document.querySelectorAll('nav ul li a');
-  const navObs   = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        navLinks.forEach(l => l.style.color = '');
-        const active = document.querySelector(`nav a[href="#${entry.target.id}"]`);
-        if (active) active.style.color = 'var(--gold)';
-      }
-    });
-  }, { rootMargin: '-40% 0px -55% 0px' });
-  sections.forEach(s => navObs.observe(s));
-
-  /* ── SKILL NODE HOVER GLOW ───────────────────────────── */
-  document.querySelectorAll('.skill-node').forEach(node => {
-    const circle = node.querySelector('.node-circle');
-    const origStroke = '#d4af37';
-    node.addEventListener('mouseenter', () => {
-      circle.setAttribute('stroke-width', '3');
-      circle.setAttribute('fill', '#1a5c2a');
-    });
-    node.addEventListener('mouseleave', () => {
-      circle.setAttribute('stroke-width', '2');
-      circle.setAttribute('fill', '#0f3d1c');
-    });
-  });
-
-  /* ── TYPEWRITER ──────────────────────────────────────── */
-  (function typewriter() {
-    const lines = [
-      'EE \'29 @ Central University of Karnataka',
-      'Aspiring VLSI & Semiconductor Engineer',
-      'IoT & BMS Enthusiast',
-      'Hardware Logic in C & Python',
-      'PCB Design & Embedded Systems',
-    ];
-    let li = 0, ci = 0, deleting = false;
-    const el = document.getElementById('hero-sub');
-    function tick() {
-      const cur = lines[li];
-      const cursor = '<span class="cursor">_</span>';
-      if (!deleting) {
-        ci++;
-        el.innerHTML = cur.slice(0, ci) + cursor;
-        if (ci === cur.length) { deleting = true; setTimeout(tick, 2200); return; }
-        setTimeout(tick, 48);
-      } else {
-        ci--;
-        el.innerHTML = cur.slice(0, ci) + cursor;
-        if (ci === 0) {
-          deleting = false;
-          li = (li + 1) % lines.length;
-          setTimeout(tick, 400);
-          return;
-        }
-        setTimeout(tick, 22);
-      }
-    }
-    setTimeout(tick, 1200);
-  })();
-
-  /* ── FORM HANDLER ────────────────────────────────────── */
-  function handleForm(e) {
-    e.preventDefault();
-    const msg = document.getElementById('form-msg');
-    msg.style.display = 'block';
-    e.target.reset();
-    setTimeout(() => { msg.style.display = 'none'; }, 5000);
+/* ================================================================
+   Skills rendering
+   ================================================================ */
+function skillsLines(maxW) {
+  const tags = CONFIG.skills.map(s => `<span class="c-green">${esc(s)}</span>`);
+  const vis  = CONFIG.skills.map(s => `[${s}]`);
+  const lines = []; let cur = []; let L = 0;
+  for (let i = 0; i < tags.length; i++) {
+    const w = vis[i].length + (cur.length ? 1 : 0);
+    if (L + w > maxW && cur.length) { lines.push(cur.join(" ")); cur = []; L = 0; }
+    cur.push(tags[i]); L += w;
   }
+  if (cur.length) lines.push(cur.join(" "));
+  return lines;
+}
+function skillsTags() {
+  return CONFIG.skills.map(s =>
+    `<span class="tag">[<span class="c-green">${esc(s)}</span>]</span>`
+  ).join(" ");
+}
 
-  /* ── SMOOTH NAV SCROLL ───────────────────────────────── */
-  document.querySelectorAll('a[href^="#"]').forEach(a => {
-    a.addEventListener('click', e => {
-      const target = document.querySelector(a.getAttribute('href'));
-      if (target) {
-        e.preventDefault();
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+/* ================================================================
+   GitHub fetch (live) + ASCII avatar
+   ================================================================ */
+async function fetchGitHub() {
+  if (githubCache) return githubCache;
+  const u = CONFIG.githubUser;
+  const headers = { "Accept": "application/vnd.github+json" };
+  if (CONFIG.githubToken) headers["Authorization"] = "Bearer " + CONFIG.githubToken;
+  try {
+    const [userRes, repoRes] = await Promise.all([
+      fetch(`https://api.github.com/users/${u}`, { headers }),
+      fetch(`https://api.github.com/users/${u}/repos?per_page=100&sort=updated`, { headers })
+    ]);
+    if (!userRes.ok) throw new Error("user " + userRes.status);
+    if (!repoRes.ok) throw new Error("repos " + repoRes.status);
+    const user = await userRes.json();
+    let repos = await repoRes.json();
+    if (!Array.isArray(repos)) repos = [];
+    repos = repos.filter(r => !r.fork)
+                 .sort((a,b) => (b.stargazers_count||0) - (a.stargazers_count||0));
+    githubCache = { user, repos };
+    return githubCache;
+  } catch (e) {
+    return null;
+  }
+}
+
+function langColor(lang) {
+  const m = {
+    JavaScript:"#f1e05a", TypeScript:"#3178c6", Python:"#3572A5", Go:"#00ADD8",
+    Rust:"#dea584", Shell:"#89e051", HTML:"#e34c26", CSS:"#563d7c",
+    "C":"#555555", "C++":"#f34b7d", Java:"#b07219", Ruby:"#701516",
+    Swift:"#F05138", Kotlin:"#A97BFF", PHP:"#4F5D95", Lua:"#000080",
+    Dockerfile:"#384d54", Makefile:"#427819"
+  };
+  return m[lang] || "#75715e";
+}
+
+// Convert an <img> to true-color ASCII art
+function imageToAscii(img, cols) {
+  const aspect = 0.5; // terminal cell height / width
+  const w = cols;
+  const h = Math.max(1, Math.round(w * aspect * (img.naturalHeight / img.naturalWidth)));
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const ramp = " .:-=+*#%@"; // dark → light
+  const rows = [];
+  for (let y = 0; y < h; y++) {
+    let row = "";
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const r = data[i], g = data[i+1], b = data[i+2], a = data[i+3];
+      const rr = Math.round(r * a / 255), gg = Math.round(g * a / 255), bb = Math.round(b * a / 255);
+      if (a < 30 || (rr < 12 && gg < 12 && bb < 12)) { row += " "; continue; }
+      const lum = (0.299*rr + 0.587*gg + 0.114*bb) / 255;
+      const idx = Math.min(ramp.length - 1, Math.max(0, Math.round(lum * (ramp.length - 1))));
+      const ch = ramp[idx];
+      if (ch === " ") { row += " "; continue; }
+      row += `<span style="color:rgb(${rr},${gg},${bb})">${ch}</span>`;
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+// Deterministic blocky identicon fallback (no network / CORS issues)
+function identicon(seed) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  const palette = ["#f92672","#a6e22e","#66d9ef","#ae81ff","#fd971f","#e6db74"];
+  const color = palette[h % palette.length];
+  const size = 11;
+  const half = Math.ceil(size / 2);
+  const rows = [];
+  for (let r = 0; r < size; r++) {
+    let row = "";
+    for (let c = 0; c < size; c++) {
+      const cc = c < half ? c : size - 1 - c;       // mirror for symmetry
+      const bit = (h >> ((r * half + cc) % 31)) & 1;
+      row += bit ? `<span style="color:${color}">█</span>` : " ";
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+// Returns an array of HTML rows (ASCII art of the GitHub avatar)
+async function getAvatarHtml() {
+  const cols = (window.innerWidth < 600) ? 40 : 52;
+  const gh = await fetchGitHub();
+  const avatarUrl = gh && gh.user.avatar_url ? gh.user.avatar_url : null;
+  if (!avatarUrl) return identicon(CONFIG.githubUser);
+  try {
+    // Fetch as a blob so the resulting object URL is same-origin → canvas is not tainted.
+    const blob = await fetch(avatarUrl, { mode: "cors" }).then(r => {
+      if (!r.ok) throw new Error("avatar " + r.status);
+      return r.blob();
+    });
+    const url = URL.createObjectURL(blob);
+    const img = await new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = rej;
+      im.src = url;
+    });
+    return imageToAscii(img, cols);
+  } catch (e) {
+    return identicon(CONFIG.githubUser);
+  }
+}
+
+/* ================================================================
+   ASCII banner
+   ================================================================ */
+const BANNER = String.raw`
+   ___  ____  ____  ____  ____  __   __    __  ____  ____
+  / __)(  _ \(  _ \(_  _)(  __)/  \ (  )  (  )/  _ \(  _ \
+ ( (__  )   / ) __/  )(   ) _)(  O )/ (_/\ )( )  O / ) __/
+  \___)(__\_)(__)   (__) (__)  \__/ \____/(__)\____/(__)
+`;
+
+/* ================================================================
+   Commands
+   ================================================================ */
+const commands = {
+  help: {
+    desc: "list available commands",
+    run: async () => {
+      const rows = [
+        ["help",       "show this help"],
+        ["me",         "dashboard: avatar + stats + skills"],
+        ["about",      "who am I (+ ascii avatar & skills)"],
+        ["skills",     "tech I work with"],
+        ["projects",   "top GitHub repositories"],
+        ["github",     "open GitHub profile / live stats"],
+        ["linkedin",   "open LinkedIn profile (About panel)"],
+        ["experience", "work history"],
+        ["contact",    "email & socials"],
+        ["theme",      "list / switch color theme"],
+        ["banner",     "print the ASCII banner"],
+        ["date",       "current date & time"],
+        ["whoami",     "print current user"],
+        ["clear",      "clear the screen"],
+        ["sudo",       "try to gain root ;)"]
+      ];
+      line(`<span class="c-yellow bold">Available commands</span>`);
+      rows.forEach(([c,d]) =>
+        line(`  <span class="c-green">${c.padEnd(12)}</span><span class="c-dim">${esc(d)}</span>`));
+      line(`<span class="c-dim">Tip: use ↑/↓ for history, Tab for autocomplete.</span>`);
+    }
+  },
+
+  me: {
+    desc: "dashboard: avatar + stats + skills",
+    run: async () => {
+      const gh = await fetchGitHub();
+      const avatar = await getAvatarHtml();
+      const stats = gh
+        ? `${gh.user.public_repos} repos · ${gh.user.followers} followers · ${gh.user.following} following`
+        : "live stats unavailable (offline / rate-limited)";
+      const info = panel(" whoami ", [
+        `<span class="c-pink bold">${esc(CONFIG.name)}</span>`,
+        `<span class="c-cyan">${esc(CONFIG.role)}</span>`,
+        CONFIG.location ? `<span class="c-dim">📍 ${esc(CONFIG.location)}</span>` : "",
+        "",
+        `<span class="c-dim">gh </span><a href="https://github.com/${esc(CONFIG.githubUser)}" target="_blank" rel="noopener">${esc(CONFIG.githubUser)}</a>`,
+        `<span class="c-dim">in </span><a href="${esc(CONFIG.linkedinUrl)}" target="_blank" rel="noopener">linkedin</a>`,
+        `<span class="c-dim">✉  </span><a href="mailto:${esc(CONFIG.email)}">${esc(CONFIG.email)}</a>`,
+        "",
+        `<span class="c-dim">stats:</span> ${esc(stats)}`
+      ].filter(Boolean));
+
+      const sk = panel(" skills ", skillsLines(36));
+      const html =
+        `<div class="flex">` +
+          `<pre class="ascii">${avatar.join("\n")}</pre>` +
+          `<div class="side"><pre class="panel">${info}</pre><pre class="panel">${sk}</pre></div>` +
+        `</div>`;
+      line(html);
+    }
+  },
+
+  about: {
+    desc: "who am I (+ ascii avatar & skills)",
+    run: async () => {
+      line(`<span class="c-pink bold">${esc(CONFIG.name)}</span> <span class="c-dim">—</span> <span class="c-cyan">${esc(CONFIG.role)}</span>`);
+      if (CONFIG.location) line(`<span class="c-dim">📍</span> ${esc(CONFIG.location)}`);
+      line("");
+      const avatar = await getAvatarHtml();
+      line(`<pre class="ascii">${avatar.join("\n")}</pre>`);
+      line("");
+      raw(CONFIG.bio);
+      line("");
+      line(`<span class="c-yellow bold">Skills &amp; tools</span>`);
+      line(`<span class="tagwrap">${skillsTags()}</span>`);
+    }
+  },
+
+  whoami: {
+    desc: "print current user",
+    run: async () => raw("visitor")
+  },
+
+  skills: {
+    desc: "tech I work with",
+    run: async () => {
+      line(`<span class="c-yellow bold">Skills &amp; tools</span>`);
+      line(`<span class="tagwrap">${skillsTags()}</span>`);
+    }
+  },
+
+  experience: {
+    desc: "work history",
+    run: async () => {
+      line(`<span class="c-yellow bold">Experience</span>`);
+      CONFIG.experience.forEach(e => {
+        line(`<span class="c-purple">${esc(e.when)}</span>`);
+        line(`  <span class="c-green bold">${esc(e.role)}</span> <span class="c-dim">@</span> <span class="c-cyan">${esc(e.org)}</span>`);
+        if (e.note) line(`  <span class="c-dim">${esc(e.note)}</span>`);
+        line("");
+      });
+    }
+  },
+
+  projects: {
+    desc: "top GitHub repositories",
+    run: async () => {
+      line(`<span class="c-yellow bold">Fetching repositories for </span><span class="c-cyan">${esc(CONFIG.githubUser)}</span> <span class="c-yellow">…</span>`);
+      const gh = await fetchGitHub();
+      line("");
+      if (!gh) {
+        line(`<span class="c-red">! GitHub API unavailable (rate-limited or offline).</span>`);
+        line(`<span class="c-dim">Showing static fallback projects:</span>`);
+        CONFIG.fallbackProjects.slice(0,8).forEach(printRepo);
+        return;
       }
-    });
-  });
+      const top = gh.repos.slice(0, 8);
+      if (!top.length) { line(`<span class="c-dim">No public repositories found.</span>`); return; }
+      line(`<span class="c-dim">Showing top ${top.length} by stars:</span>`);
+      top.forEach(r => printRepo({
+        name: r.name, desc: r.description, stars: r.stargazers_count,
+        lang: r.language, url: r.html_url
+      }));
+      line("");
+      line(`<span class="c-dim">→ view all: </span><a href="https://github.com/${esc(CONFIG.githubUser)}?tab=repositories" target="_blank" rel="noopener">github.com/${esc(CONFIG.githubUser)}</a>`);
+    }
+  },
 
-  /* ── PCB TRACE ANIMATION: pulse gold glow along traces ─ */
-  (function tracePulse() {
-    const lines = document.querySelectorAll('.circuit-svg polyline, .circuit-svg line');
-    lines.forEach((l, i) => {
-      const len = 200;
-      l.style.strokeDasharray = len;
-      l.style.strokeDashoffset = len;
-      l.style.transition = `stroke-dashoffset ${1.2 + i * 0.08}s ease ${i * 0.06}s`;
-    });
-    // Trigger after a moment
-    setTimeout(() => {
-      lines.forEach(l => { l.style.strokeDashoffset = '0'; });
-    }, 600);
-  })();
+  github: {
+    desc: "open GitHub profile / live stats",
+    run: async () => {
+      const gh = await fetchGitHub();
+      const url = `https://github.com/${esc(CONFIG.githubUser)}`;
+      line(`<span class="c-yellow bold">GitHub</span> <a href="https://github.com/${esc(CONFIG.githubUser)}" target="_blank" rel="noopener">${url}</a>`);
+      if (gh) {
+        const u = gh.user;
+        line(`  <span class="c-dim">name   </span> ${esc(u.name || CONFIG.githubUser)}`);
+        line(`  <span class="c-dim">public </span> ${u.public_repos} repos · ${u.followers} followers · ${u.following} following`);
+        if (u.bio) line(`  <span class="c-dim">bio    </span> ${esc(u.bio)}`);
+        if (u.location) line(`  <span class="c-dim">loc    </span> ${esc(u.location)}`);
+      } else {
+        line(`<span class="c-dim">  (live stats unavailable — open the link above)</span>`);
+      }
+      line(`<span class="c-dim">Opening in a new tab…</span>`);
+      window.open(url, "_blank", "noopener");
+    }
+  },
+
+  linkedin: {
+    desc: "open LinkedIn profile (About panel)",
+    run: async () => {
+      line(`<span class="c-yellow bold">LinkedIn — About</span>`);
+      const p = panel(" " + CONFIG.name + " ", [
+        `<span class="c-cyan">${esc(CONFIG.role)}</span>`,
+        CONFIG.location ? `<span class="c-dim">📍 ${esc(CONFIG.location)}</span>` : "",
+        "",
+        esc(CONFIG.bio),
+        "",
+        `<span class="c-yellow bold">Skills &amp; endorsements</span>`,
+        ...skillsLines(44),
+        "",
+        `<a href="${esc(CONFIG.linkedinUrl)}" target="_blank" rel="noopener">${esc(CONFIG.linkedinUrl)}</a>`
+      ].filter(Boolean));
+      line(`<pre class="panel">${p}</pre>`);
+      line(`<span class="c-dim">Opening profile in a new tab…</span>`);
+      window.open(CONFIG.linkedinUrl, "_blank", "noopener");
+    }
+  },
+
+  contact: {
+    desc: "email & socials",
+    run: async () => {
+      line(`<span class="c-yellow bold">Contact</span>`);
+      if (CONFIG.email)
+        line(`  <span class="c-dim">email   </span> <a href="mailto:${esc(CONFIG.email)}">${esc(CONFIG.email)}</a>`);
+      line(`  <span class="c-dim">github  </span> <a href="https://github.com/${esc(CONFIG.githubUser)}" target="_blank" rel="noopener">github.com/${esc(CONFIG.githubUser)}</a>`);
+      line(`  <span class="c-dim">linkedin</span> <a href="${esc(CONFIG.linkedinUrl)}" target="_blank" rel="noopener">${esc(CONFIG.linkedinUrl)}</a>`);
+    }
+  },
+
+  banner: {
+    desc: "print the ASCII banner",
+    run: async () => line(`<span class="c-pink">${esc(BANNER)}</span>`)
+  },
+
+  date: {
+    desc: "current date & time",
+    run: async () => raw(new Date().toString())
+  },
+
+  theme: {
+    desc: "list / switch color theme",
+    run: async (args) => {
+      const themes = {
+        monokai: { bg:"#272822", fg:"#f8f8f2", green:"#a6e22e", pink:"#f92672", cyan:"#66d9ef", purple:"#ae81ff", yellow:"#e6db74", orange:"#fd971f", comment:"#75715e", selection:"#49483e" },
+        gruvbox: { bg:"#282828", fg:"#ebdbb2", green:"#b8bb26", pink:"#fb4934", cyan:"#83a598", purple:"#d3869b", yellow:"#fabd2f", orange:"#fe8019", comment:"#928374", selection:"#504945" },
+        green:   { bg:"#000000", fg:"#33ff33", green:"#33ff33", pink:"#33ff33", cyan:"#33ff33", purple:"#33ff33", yellow:"#33ff33", orange:"#33ff33", comment:"#0a8a0a", selection:"#003300" },
+        dracula: { bg:"#282a36", fg:"#f8f8f2", green:"#50fa7b", pink:"#ff79c6", cyan:"#8be9fd", purple:"#bd93f9", yellow:"#f1fa8c", orange:"#ffb86c", comment:"#6272a4", selection:"#44475a" },
+        nord:    { bg:"#2e3440", fg:"#d8dee9", green:"#a3be8c", pink:"#bf616a", cyan:"#88c0d0", purple:"#b48ead", yellow:"#ebcb8b", orange:"#d08770", comment:"#4c566a", selection:"#3b4252" }
+      };
+      if (args[0] && themes[args[0]]) {
+        const t = themes[args[0]], r = document.documentElement.style;
+        r.setProperty("--bg", t.bg); r.setProperty("--fg", t.fg);
+        r.setProperty("--green", t.green); r.setProperty("--pink", t.pink);
+        r.setProperty("--cyan", t.cyan); r.setProperty("--purple", t.purple);
+        r.setProperty("--yellow", t.yellow); r.setProperty("--orange", t.orange);
+        r.setProperty("--comment", t.comment); r.setProperty("--selection", t.selection);
+        line(`<span class="c-green">✓ theme set to </span><span class="c-yellow">${args[0]}</span>`);
+        return;
+      }
+      line(`<span class="c-yellow bold">Themes</span> <span class="c-dim">(use: theme &lt;name&gt;)</span>`);
+      Object.keys(themes).forEach(t =>
+        line(`  <span class="c-green">${t.padEnd(9)}</span><span class="c-dim">switch to the ${t} palette</span>`));
+    }
+  },
+
+  clear: {
+    desc: "clear the screen",
+    run: async () => { out.innerHTML = ""; }
+  },
+
+  sudo: {
+    desc: "try to gain root ;)",
+    run: async () => {
+      line(`<span class="c-red">Nice try. This incident will be reported. 🚨</span>`);
+      line(`<span class="c-dim">… just kidding. You're already the boss of this portfolio.</span>`);
+    }
+  }
+};
+commands.dashboard = commands.me; // alias
+
+function printRepo(p) {
+  const lang = p.lang ? p.lang : "—";
+  const color = langColor(p.lang);
+  const star = `★ ${p.stars ?? 0}`;
+  const nameHtml = p.url
+    ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="c-green bold">${esc(p.name)}</a>`
+    : `<span class="c-green bold">${esc(p.name)}</span>`;
+  line(`  ${nameHtml}`);
+  if (p.desc) line(`    <span class="c-dim">${esc(p.desc)}</span>`);
+  line(`    <span class="c-dim">${star} · </span><span style="color:${color}">●</span> <span class="c-fg">${esc(lang)}</span>`);
+  line("");
+}
+
+/* ================================================================
+   Input handling
+   ================================================================ */
+function setRunning(state) {
+  running = state;
+  cmd.disabled = state;
+}
+
+function runCommand(str) {
+  const trimmed = str.trim();
+  if (!trimmed) return;
+  history.push(trimmed);
+  histIdx = history.length;
+
+  const parts = trimmed.split(/\s+/);
+  const name = parts[0].toLowerCase();
+  const args = parts.slice(1);
+
+  line(`<span id="prompt">${promptEl.innerHTML}</span> <span class="c-fg">${esc(trimmed)}</span>`);
+  cmd.value = "";
+
+  setRunning(true);
+  const fn = commands[name];
+  Promise.resolve(fn ? fn.run(args) : (async () => {
+    line(`<span class="c-red">command not found: ${esc(name)}</span>`);
+    line(`<span class="c-dim">type </span><span class="c-green">help</span><span class="c-dim"> to see available commands.</span>`);
+  })()).catch(err => {
+    line(`<span class="c-red">error: ${esc(err.message || err)}</span>`);
+  }).finally(() => {
+    setRunning(false);
+    cmd.focus();
+  });
+}
+
+cmd.addEventListener("keydown", (e) => {
+  if (running && e.key !== "l") { e.preventDefault(); return; }
+
+  if (e.key === "Enter") {
+    e.preventDefault();
+    runCommand(cmd.value);
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    if (history.length && histIdx > 0) { histIdx--; cmd.value = history[histIdx]; moveToEnd(); }
+  } else if (e.key === "ArrowDown") {
+    e.preventDefault();
+    if (histIdx < history.length - 1) { histIdx++; cmd.value = history[histIdx]; }
+    else { histIdx = history.length; cmd.value = ""; }
+    moveToEnd();
+  } else if (e.key === "Tab") {
+    e.preventDefault();
+    const frag = cmd.value.trim().toLowerCase();
+    if (frag) {
+      const match = Object.keys(commands).find(c => c.startsWith(frag));
+      if (match) cmd.value = match;
+    }
+  } else if (e.key === "l" && e.ctrlKey) {
+    e.preventDefault();
+    out.innerHTML = "";
+  }
+});
+
+function moveToEnd() {
+  requestAnimationFrame(() => { const v = cmd.value; cmd.value = ""; cmd.value = v; });
+}
+term.addEventListener("click", () => { if (!running) cmd.focus(); });
+window.addEventListener("load", () => cmd.focus());
+
+/* ================================================================
+   Live clock (status bar)
+   ================================================================ */
+function tick() {
+  const el = document.getElementById("clock");
+  if (el) el.textContent = new Date().toLocaleTimeString();
+}
+setInterval(tick, 1000); tick();
+
+/* ================================================================
+   Boot sequence
+   ================================================================ */
+async function boot() {
+  const lines = [
+    `<span class="c-dim">[ ok ] initializing terminal emulator</span>`,
+    `<span class="c-dim">[ ok ] loading monokai color scheme</span>`,
+    `<span class="c-dim">[ ok ] mounting /home/${esc(CONFIG.githubUser || "visitor")}</span>`,
+    `<span class="c-dim">[ ok ] attaching framebuffer (ascii)</span>`,
+    `<span class="c-dim">[ ok ] connecting to network</span>`
+  ];
+  for (const l of lines) { line(l); await sleep(120); }
+
+  line(`<span class="c-pink">${esc(BANNER)}</span>`);
+  line(`<span class="c-green bold">Welcome to ${esc(CONFIG.name)}'s portfolio terminal.</span>`);
+  const w = panel(" welcome ", [
+    `Type <span class="c-green">help</span> to list commands.`,
+    `Try <span class="c-green">me</span> for a dashboard,`,
+    `<span class="c-green">about</span>, <span class="c-green">projects</span>, <span class="c-green">linkedin</span>.`
+  ]);
+  line(`<pre class="panel">${w}</pre>`);
+  line("");
+
+  // pre-warm the GitHub cache so the first command feels instant
+  fetchGitHub().catch(() => {});
+  cmd.focus();
+}
+boot();
 </script>
 </body>
 </html>
