@@ -1,445 +1,579 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>~/portfolio — terminal</title>
-<meta name="description" content="A terminal-style portfolio. Type 'help' to get started." />
-<style>
-  /* ============================================================
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>~/portfolio — terminal</title>
+    <meta name="description" content="A terminal-style portfolio. Type 'help' to get started." />
+    <style>
+        /* ============================================================
      THEME — Monokai (edit CSS variables to restyle)
      ============================================================ */
-  :root {
-    --bg:        #272822;
-    --bg-soft:   #1e1f1c;
-    --fg:        #f8f8f2;
-    --fg-dim:    #cfcfc2;
-    --comment:   #75715e;
-    --pink:      #f92672;
-    --green:     #a6e22e;
-    --yellow:    #e6db74;
-    --orange:    #fd971f;
-    --purple:    #ae81ff;
-    --cyan:      #66d9ef;
-    --red:       #f92672;
-    --selection: #49483e;
-    --font: "SFMono-Regular", "JetBrains Mono", "Fira Code", "Cascadia Code",
-            Consolas, "Liberation Mono", Menlo, monospace;
-  }
+        :root {
+            --bg: #272822;
+            --bg-soft: #1e1f1c;
+            --fg: #f8f8f2;
+            --fg-dim: #cfcfc2;
+            --comment: #75715e;
+            --pink: #f92672;
+            --green: #a6e22e;
+            --yellow: #e6db74;
+            --orange: #fd971f;
+            --purple: #ae81ff;
+            --cyan: #66d9ef;
+            --red: #f92672;
+            --selection: #49483e;
+            --font: "SFMono-Regular", "JetBrains Mono", "Fira Code", "Cascadia Code",
+                Consolas, "Liberation Mono", Menlo, monospace;
+        }
 
-  * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
+        * {
+            box-sizing: border-box;
+        }
 
-  body {
-    background: var(--bg);
-    color: var(--fg);
-    font-family: var(--font);
-    font-size: 15px;
-    line-height: 1.55;
-    overflow: hidden;
-  }
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+        }
 
-  /* faint scanline / CRT vibe */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    background: repeating-linear-gradient(
-      to bottom,
-      rgba(0,0,0,0) 0px,
-      rgba(0,0,0,0) 2px,
-      rgba(0,0,0,0.10) 3px
-    );
-    mix-blend-mode: multiply;
-    z-index: 9;
-  }
+        body {
+            background: var(--bg);
+            color: var(--fg);
+            font-family: var(--font);
+            font-size: 15px;
+            line-height: 1.55;
+            overflow: hidden;
+        }
 
-  #terminal {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-  }
+        /* faint scanline / CRT vibe */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: repeating-linear-gradient(to bottom,
+                    rgba(0, 0, 0, 0) 0px,
+                    rgba(0, 0, 0, 0) 2px,
+                    rgba(0, 0, 0, 0.10) 3px);
+            mix-blend-mode: multiply;
+            z-index: 9;
+        }
 
-  /* ---- title / status bar ---- */
-  #topbar {
-    flex: 0 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 14px;
-    background: var(--bg-soft);
-    border-bottom: 1px solid var(--selection);
-    font-size: 12px;
-    user-select: none;
-  }
-  #topbar .dot  { color: var(--green); }
-  #topbar .mid  { color: var(--cyan); }
-  #topbar .clk  { color: var(--comment); }
-  #topbar .seg  { color: var(--comment); }
+        #terminal {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+        }
 
-  #output {
-    flex: 1 1 auto;
-    overflow-y: auto;
-    white-space: pre-wrap;
-    word-break: break-word;
-    padding: 14px 18px 4px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--selection) transparent;
-  }
-  #output::-webkit-scrollbar { width: 9px; }
-  #output::-webkit-scrollbar-thumb { background: var(--selection); border-radius: 6px; }
+        /* ---- title / status bar ---- */
+        #topbar {
+            flex: 0 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 14px;
+            background: var(--bg-soft);
+            border-bottom: 1px solid var(--selection);
+            font-size: 12px;
+            user-select: none;
+        }
 
-  #inputline {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 0 0 auto;
-    padding: 6px 18px 8px;
-  }
-  #prompt { color: var(--green); white-space: nowrap; user-select: none; }
-  #prompt .user { color: var(--pink); }
-  #prompt .at   { color: var(--fg-dim); }
-  #prompt .host { color: var(--cyan); }
-  #prompt .path { color: var(--purple); }
+        #topbar .dot {
+            color: var(--green);
+        }
 
-  #cmd {
-    flex: 1 1 auto;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--fg);
-    font-family: inherit;
-    font-size: inherit;
-    caret-color: transparent;
-    padding: 0;
-    margin: 0;
-  }
-  #cmd:disabled { opacity: 0.6; }
+        #topbar .mid {
+            color: var(--cyan);
+        }
 
-  #bottombar {
-    flex: 0 0 auto;
-    padding: 4px 14px;
-    background: var(--bg-soft);
-    border-top: 1px solid var(--selection);
-    color: var(--comment);
-    font-size: 11px;
-    user-select: none;
-  }
-  #bottombar b { color: var(--green); font-weight: 400; }
+        #topbar .clk {
+            color: var(--comment);
+        }
 
-  /* ---- ascii + panel blocks ---- */
-  .ascii {
-    font-family: var(--font);
-    font-size: 11px;
-    line-height: 1.02;
-    letter-spacing: 0;
-    margin: 0;
-    white-space: pre;
-    display: inline-block;
-  }
-  .panel {
-    font-family: var(--font);
-    font-size: 13px;
-    line-height: 1.35;
-    white-space: pre;
-    margin: 0;
-    display: inline-block;
-  }
-  .flex { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
-  .side { display: flex; flex-direction: column; gap: 10px; }
-  .tagwrap { line-height: 1.95; }
-  .tag { white-space: nowrap; }
+        #topbar .seg {
+            color: var(--comment);
+        }
 
-  /* custom block cursor */
-  .cursor {
-    display: inline-block;
-    width: 9px;
-    height: 1.05em;
-    background: var(--fg);
-    vertical-align: text-bottom;
-    animation: blink 1.05s steps(1) infinite;
-  }
-  @keyframes blink { 50% { opacity: 0; } }
+        #output {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            padding: 14px 18px 4px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--selection) transparent;
+        }
 
-  a { color: var(--cyan); text-decoration: none; }
-  a:hover { text-decoration: underline; }
+        #output::-webkit-scrollbar {
+            width: 9px;
+        }
 
-  .c-pink   { color: var(--pink); }
-  .c-green  { color: var(--green); }
-  .c-yellow { color: var(--yellow); }
-  .c-orange { color: var(--orange); }
-  .c-purple { color: var(--purple); }
-  .c-cyan   { color: var(--cyan); }
-  .c-dim    { color: var(--comment); }
-  .c-red    { color: var(--red); }
-  .c-fg     { color: var(--fg); }
-  .bold     { font-weight: 700; }
+        #output::-webkit-scrollbar-thumb {
+            background: var(--selection);
+            border-radius: 6px;
+        }
 
-  @media (max-width: 600px) {
-    body { font-size: 13px; }
-    #output { padding: 10px 10px 2px; }
-    #inputline { padding: 6px 10px 8px; }
-    .ascii { font-size: 8px; }
-    .panel { font-size: 11px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .cursor { animation: none; }
-    body::before { display: none; }
-  }
-</style>
+        #inputline {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+            padding: 6px 18px 8px;
+        }
+
+        #prompt {
+            color: var(--green);
+            white-space: nowrap;
+            user-select: none;
+        }
+
+        #prompt .user {
+            color: var(--pink);
+        }
+
+        #prompt .at {
+            color: var(--fg-dim);
+        }
+
+        #prompt .host {
+            color: var(--cyan);
+        }
+
+        #prompt .path {
+            color: var(--purple);
+        }
+
+        #cmd {
+            flex: 1 1 auto;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--fg);
+            font-family: inherit;
+            font-size: inherit;
+            caret-color: transparent;
+            padding: 0;
+            margin: 0;
+        }
+
+        #cmd:disabled {
+            opacity: 0.6;
+        }
+
+        #bottombar {
+            flex: 0 0 auto;
+            padding: 4px 14px;
+            background: var(--bg-soft);
+            border-top: 1px solid var(--selection);
+            color: var(--comment);
+            font-size: 11px;
+            user-select: none;
+        }
+
+        #bottombar b {
+            color: var(--green);
+            font-weight: 400;
+        }
+
+        /* ---- ascii + panel blocks ---- */
+        .ascii {
+            font-family: var(--font);
+            font-size: 11px;
+            line-height: 1.02;
+            letter-spacing: 0;
+            margin: 0;
+            white-space: pre;
+            display: inline-block;
+        }
+
+        .panel {
+            font-family: var(--font);
+            font-size: 13px;
+            line-height: 1.35;
+            white-space: pre;
+            margin: 0;
+            display: inline-block;
+        }
+
+        .flex {
+            display: flex;
+            gap: 22px;
+            flex-wrap: wrap;
+            align-items: flex-start;
+        }
+
+        .side {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tagwrap {
+            line-height: 1.95;
+        }
+
+        .tag {
+            white-space: nowrap;
+        }
+
+        /* custom block cursor */
+        .cursor {
+            display: inline-block;
+            width: 9px;
+            height: 1.05em;
+            background: var(--fg);
+            vertical-align: text-bottom;
+            animation: blink 1.05s steps(1) infinite;
+        }
+
+        @keyframes blink {
+            50% {
+                opacity: 0;
+            }
+        }
+
+        a {
+            color: var(--cyan);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .c-pink {
+            color: var(--pink);
+        }
+
+        .c-green {
+            color: var(--green);
+        }
+
+        .c-yellow {
+            color: var(--yellow);
+        }
+
+        .c-orange {
+            color: var(--orange);
+        }
+
+        .c-purple {
+            color: var(--purple);
+        }
+
+        .c-cyan {
+            color: var(--cyan);
+        }
+
+        .c-dim {
+            color: var(--comment);
+        }
+
+        .c-red {
+            color: var(--red);
+        }
+
+        .c-fg {
+            color: var(--fg);
+        }
+
+        .bold {
+            font-weight: 700;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                font-size: 13px;
+            }
+
+            #output {
+                padding: 10px 10px 2px;
+            }
+
+            #inputline {
+                padding: 6px 10px 8px;
+            }
+
+            .ascii {
+                font-size: 8px;
+            }
+
+            .panel {
+                font-size: 11px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .cursor {
+                animation: none;
+            }
+
+            body::before {
+                display: none;
+            }
+        }
+    </style>
 </head>
+
 <body>
-  <div id="terminal">
-    <div id="topbar">
-      <span><span class="dot">●</span> <span class="bold">portfolio</span> <span class="seg">v1.1</span></span>
-      <span class="mid">visitor@github<span class="seg">:</span>~</span>
-      <span class="clk" id="clock">--:--:--</span>
+    <div id="terminal">
+        <div id="topbar">
+            <span><span class="dot">●</span> <span class="bold">portfolio</span> <span class="seg">v1.1</span></span>
+            <span class="mid">visitor@github<span class="seg">:</span>~</span>
+            <span class="clk" id="clock">--:--:--</span>
+        </div>
+        <div id="output" aria-live="polite"></div>
+        <div id="inputline">
+            <span id="prompt"><span class="user">visitor</span><span class="at">@</span><span
+                    class="host">portfolio</span><span class="c-dim">:</span><span class="path">~</span><span
+                    class="c-dim">$</span></span>
+            <input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                aria-label="terminal command input" />
+        </div>
+        <div id="bottombar">
+            <b>help</b> commands · <b>Tab</b> autocomplete · <b>↑/↓</b> history · <b>Ctrl+L</b> clear · <b>me</b>
+            dashboard
+        </div>
     </div>
-    <div id="output" aria-live="polite"></div>
-    <div id="inputline">
-      <span id="prompt"><span class="user">visitor</span><span class="at">@</span><span class="host">portfolio</span><span class="c-dim">:</span><span class="path">~</span><span class="c-dim">$</span></span>
-      <input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off"
-             spellcheck="false" aria-label="terminal command input" />
-    </div>
-    <div id="bottombar">
-      <b>help</b> commands · <b>Tab</b> autocomplete · <b>↑/↓</b> history · <b>Ctrl+L</b> clear · <b>me</b> dashboard
-    </div>
-  </div>
 
-<script>
-/* ================================================================
-   CONFIG — swap these placeholders for your real details
-   ================================================================ */
-const CONFIG = {
-  // >>> CHANGE ME <<<
-  name:          "Bibek Kumar Roy Barman",
-  role:          "B.Tech Electrical Engineering @ CUK",
-  githubUser:    "bibek-roybarman",                                      // <- your GitHub username
-  linkedinUrl:   "www.linkedin.com/in/bibek-kumar-roy-barman-25uelet014",         // <- your LinkedIn
-  email:         "25uelet014@cuk.ac.in",                              // <- your email (optional)
-  location:      "New Bongaigaon, Assam, India",                                        // <- optional
-  githubToken:   "",        // optional fine-grained PAT → raises rate limit 60 → 5000/hr
+    <script>
+        /* ================================================================
+           CONFIG — swap these placeholders for your real details
+           ================================================================ */
+        const CONFIG = {
+            // >>> CHANGE ME <<<
+            name: "Bibek Kumar Roy Barman",
+            role: "B.Tech Electrical Engineering @ CUK",
+            githubUser: "bibek-roybarman",                                      // <- your GitHub username
+            linkedinUrl: "https://www.linkedin.com/in/bibek-kumar-roy-barman-25uelet014",         // <- your LinkedIn
+            email: "25uelet014@cuk.ac.in",                              // <- your email (optional)
+            location: "New Bongaigaon, Assam, India",                                        // <- optional
+            githubToken: "",        // optional fine-grained PAT → raises rate limit 60 → 5000/hr
 
-  bio: "Electrical Engineering ’29 | Google for Developer ’26 | C/C++, Python, MATLAB & KiCAD | | IoT & BMS | | North Bengal⇌Tamil Nadu⇌Assam | Central University of Karnataka|" +
-       "Currently exploring systems programming and MATLAB simulation.",
+            bio: "Electrical Engineering ’29 | Google for Developer ’26 | C/C++, Python, MATLAB & KiCAD | | IoT & BMS | | North Bengal⇌Tamil Nadu⇌Assam |" +
+                "Currently exploring systems programming and MATLAB simulation.",
 
-  skills: [
-    "PYTHON", "C", "C++", "MATLAB", "KiCAD","PCB DESIGN","ELECTRICAL SIMULATION"
-    "HTML/CSS", "NODE.JS", "JAVA", "GITHUB", "Git", "AWS", "CLOUD"
-  ],//C/C++, Python, MATLAB & KiCAD
+            skills: [
+                "Python", "C", "C++", "MATLAB", "KiCAD", "PCB DESIGN", "ELECTRICAL SIMULATION", "JAVA", "HTML/CSS", "node.js", "Github", "Git", "AWS", "Cloud"
+            ],
 
-  experience: [
-    { when: "2020-now", role: "Student Developer", org: "Google for Developers",
-      note: "Building developer tooling and internal platforms." },
-    { when: "2025 — 2026", role: "Core Member", org: "SPIE ANDC UoD Delhi",
-      note: "Member | SPIE Student Chapter Acharya Narendra Dev College, University of Delhi Actively engaged with a globally recognized student chapter dedicated to advancing the science and application of optics and photonics." }
-  ],
+            experience: [
+                {
+                    when: "2020-now", role: "Student Developer", org: "Google for Developers",
+                    note: "Building developer tooling and internal platforms."
+                },
+                {
+                    when: "2025 — 2026", role: "Core Member", org: "SPIE ANDC UoD Delhi",
+                    note: "Member | SPIE Student Chapter Acharya Narendra Dev College, University of Delhi Actively engaged with a globally recognized student chapter dedicated to advancing the science and application of optics and photonics."
+                }
+            ],
 
-  fallbackProjects: [
-    { name: "dotfiles",       desc: "My personal terminal setup.",         stars: 12, lang: "Shell" },
-    { name: "tiny-http",      desc: "A minimal HTTP server in ~300 lines.", stars: 47, lang: "Go" },
-    { name: "portfolio-term", desc: "This very terminal portfolio.",       stars: 8,  lang: "HTML" }
-  ]
-};
+            fallbackProjects: [
+                { name: "dotfiles", desc: "My personal terminal setup.", stars: 12, lang: "Shell" },
+                { name: "tiny-http", desc: "A minimal HTTP server in ~300 lines.", stars: 47, lang: "Go" },
+                { name: "portfolio-term", desc: "This very terminal portfolio.", stars: 8, lang: "HTML" }
+            ]
+        };
 
-/* ================================================================
-   Terminal engine
-   ================================================================ */
-const out      = document.getElementById("output");
-const cmd      = document.getElementById("cmd");
-const term     = document.getElementById("terminal");
-const promptEl = document.getElementById("prompt");
+        /* ================================================================
+           Terminal engine
+           ================================================================ */
+        const out = document.getElementById("output");
+        const cmd = document.getElementById("cmd");
+        const term = document.getElementById("terminal");
+        const promptEl = document.getElementById("prompt");
 
-let history = [];
-let histIdx = -1;
-let running = false;
-let githubCache = null;
+        let history = [];
+        let histIdx = -1;
+        let running = false;
+        let githubCache = null;
 
-function esc(s) {
-  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-}
-function line(html = "") {
-  const div = document.createElement("div");
-  div.innerHTML = html;
-  out.appendChild(div);
-  out.scrollTop = out.scrollHeight;
-  return div;
-}
-function raw(text) { line(esc(text)); }
-function visibleLen(html) {
-  const d = document.createElement("div");
-  d.innerHTML = html;
-  return (d.textContent || "").length;
-}
+        function esc(s) {
+            return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+        function line(html = "") {
+            const div = document.createElement("div");
+            div.innerHTML = html;
+            out.appendChild(div);
+            out.scrollTop = out.scrollHeight;
+            return div;
+        }
+        function raw(text) { line(esc(text)); }
+        function visibleLen(html) {
+            const d = document.createElement("div");
+            d.innerHTML = html;
+            return (d.textContent || "").length;
+        }
 
-function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-/* ================================================================
-   Bordered TUI panel (box-drawing)
-   ================================================================ */
-function panel(title, lines) {
-  const cw = Math.max(
-    visibleLen(title),
-    ...lines.map(visibleLen),
-    10
-  );
-  const inner = cw + 2; // 1 space padding each side
-  const top  = "┌" + "─".repeat(inner) + "┐";
-  const ttl  = "│ " + title + " ".repeat(Math.max(0, cw - visibleLen(title))) + " │";
-  const sep  = "├" + "─".repeat(inner) + "┤";
-  const body = lines.map(l =>
-    "│ " + l + " ".repeat(Math.max(0, cw - visibleLen(l))) + " │"
-  ).join("\n");
-  const bot  = "└" + "─".repeat(inner) + "┘";
-  return [top, ttl, sep, body, bot].join("\n");
-}
+        /* ================================================================
+           Bordered TUI panel (box-drawing)
+           ================================================================ */
+        function panel(title, lines) {
+            const cw = Math.max(
+                visibleLen(title),
+                ...lines.map(visibleLen),
+                10
+            );
+            const inner = cw + 2; // 1 space padding each side
+            const top = "┌" + "─".repeat(inner) + "┐";
+            const ttl = "│ " + title + " ".repeat(Math.max(0, cw - visibleLen(title))) + " │";
+            const sep = "├" + "─".repeat(inner) + "┤";
+            const body = lines.map(l =>
+                "│ " + l + " ".repeat(Math.max(0, cw - visibleLen(l))) + " │"
+            ).join("\n");
+            const bot = "└" + "─".repeat(inner) + "┘";
+            return [top, ttl, sep, body, bot].join("\n");
+        }
 
-/* ================================================================
-   Skills rendering
-   ================================================================ */
-function skillsLines(maxW) {
-  const tags = CONFIG.skills.map(s => `<span class="c-green">${esc(s)}</span>`);
-  const vis  = CONFIG.skills.map(s => `[${s}]`);
-  const lines = []; let cur = []; let L = 0;
-  for (let i = 0; i < tags.length; i++) {
-    const w = vis[i].length + (cur.length ? 1 : 0);
-    if (L + w > maxW && cur.length) { lines.push(cur.join(" ")); cur = []; L = 0; }
-    cur.push(tags[i]); L += w;
-  }
-  if (cur.length) lines.push(cur.join(" "));
-  return lines;
-}
-function skillsTags() {
-  return CONFIG.skills.map(s =>
-    `<span class="tag">[<span class="c-green">${esc(s)}</span>]</span>`
-  ).join(" ");
-}
+        /* ================================================================
+           Skills rendering
+           ================================================================ */
+        function skillsLines(maxW) {
+            const tags = CONFIG.skills.map(s => `<span class="c-green">${esc(s)}</span>`);
+            const vis = CONFIG.skills.map(s => `[${s}]`);
+            const lines = []; let cur = []; let L = 0;
+            for (let i = 0; i < tags.length; i++) {
+                const w = vis[i].length + (cur.length ? 1 : 0);
+                if (L + w > maxW && cur.length) { lines.push(cur.join(" ")); cur = []; L = 0; }
+                cur.push(tags[i]); L += w;
+            }
+            if (cur.length) lines.push(cur.join(" "));
+            return lines;
+        }
+        function skillsTags() {
+            return CONFIG.skills.map(s =>
+                `<span class="tag">[<span class="c-green">${esc(s)}</span>]</span>`
+            ).join(" ");
+        }
 
-/* ================================================================
-   GitHub fetch (live) + ASCII avatar
-   ================================================================ */
-async function fetchGitHub() {
-  if (githubCache) return githubCache;
-  const u = CONFIG.githubUser;
-  const headers = { "Accept": "application/vnd.github+json" };
-  if (CONFIG.githubToken) headers["Authorization"] = "Bearer " + CONFIG.githubToken;
-  try {
-    const [userRes, repoRes] = await Promise.all([
-      fetch(`https://api.github.com/users/${u}`, { headers }),
-      fetch(`https://api.github.com/users/${u}/repos?per_page=100&sort=updated`, { headers })
-    ]);
-    if (!userRes.ok) throw new Error("user " + userRes.status);
-    if (!repoRes.ok) throw new Error("repos " + repoRes.status);
-    const user = await userRes.json();
-    let repos = await repoRes.json();
-    if (!Array.isArray(repos)) repos = [];
-    repos = repos.filter(r => !r.fork)
-                 .sort((a,b) => (b.stargazers_count||0) - (a.stargazers_count||0));
-    githubCache = { user, repos };
-    return githubCache;
-  } catch (e) {
-    return null;
-  }
-}
+        /* ================================================================
+           GitHub fetch (live) + ASCII avatar
+           ================================================================ */
+        async function fetchGitHub() {
+            if (githubCache) return githubCache;
+            const u = CONFIG.githubUser;
+            const headers = { "Accept": "application/vnd.github+json" };
+            if (CONFIG.githubToken) headers["Authorization"] = "Bearer " + CONFIG.githubToken;
+            try {
+                const [userRes, repoRes] = await Promise.all([
+                    fetch(`https://api.github.com/users/${u}`, { headers }),
+                    fetch(`https://api.github.com/users/${u}/repos?per_page=100&sort=updated`, { headers })
+                ]);
+                if (!userRes.ok) throw new Error("user " + userRes.status);
+                if (!repoRes.ok) throw new Error("repos " + repoRes.status);
+                const user = await userRes.json();
+                let repos = await repoRes.json();
+                if (!Array.isArray(repos)) repos = [];
+                repos = repos.filter(r => !r.fork)
+                    .sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0));
+                githubCache = { user, repos };
+                return githubCache;
+            } catch (e) {
+                return null;
+            }
+        }
 
-function langColor(lang) {
-  const m = {
-    JavaScript:"#f1e05a", TypeScript:"#3178c6", Python:"#3572A5", Go:"#00ADD8",
-    Rust:"#dea584", Shell:"#89e051", HTML:"#e34c26", CSS:"#563d7c",
-    "C":"#555555", "C++":"#f34b7d", Java:"#b07219", Ruby:"#701516",
-    Swift:"#F05138", Kotlin:"#A97BFF", PHP:"#4F5D95", Lua:"#000080",
-    Dockerfile:"#384d54", Makefile:"#427819"
-  };
-  return m[lang] || "#75715e";
-}
+        function langColor(lang) {
+            const m = {
+                JavaScript: "#f1e05a", TypeScript: "#3178c6", Python: "#3572A5", Go: "#00ADD8",
+                Rust: "#dea584", Shell: "#89e051", HTML: "#e34c26", CSS: "#563d7c",
+                "C": "#555555", "C++": "#f34b7d", Java: "#b07219", Ruby: "#701516",
+                Swift: "#F05138", Kotlin: "#A97BFF", PHP: "#4F5D95", Lua: "#000080",
+                Dockerfile: "#384d54", Makefile: "#427819"
+            };
+            return m[lang] || "#75715e";
+        }
 
-// Convert an <img> to true-color ASCII art
-function imageToAscii(img, cols) {
-  const aspect = 0.5; // terminal cell height / width
-  const w = cols;
-  const h = Math.max(1, Math.round(w * aspect * (img.naturalHeight / img.naturalWidth)));
-  const canvas = document.createElement("canvas");
-  canvas.width = w; canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(img, 0, 0, w, h);
-  const data = ctx.getImageData(0, 0, w, h).data;
-  const ramp = " .:-=+*#%@"; // dark → light
-  const rows = [];
-  for (let y = 0; y < h; y++) {
-    let row = "";
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      const r = data[i], g = data[i+1], b = data[i+2], a = data[i+3];
-      const rr = Math.round(r * a / 255), gg = Math.round(g * a / 255), bb = Math.round(b * a / 255);
-      if (a < 30 || (rr < 12 && gg < 12 && bb < 12)) { row += " "; continue; }
-      const lum = (0.299*rr + 0.587*gg + 0.114*bb) / 255;
-      const idx = Math.min(ramp.length - 1, Math.max(0, Math.round(lum * (ramp.length - 1))));
-      const ch = ramp[idx];
-      if (ch === " ") { row += " "; continue; }
-      row += `<span style="color:rgb(${rr},${gg},${bb})">${ch}</span>`;
-    }
-    rows.push(row);
-  }
-  return rows;
-}
+        // Convert an <img> to true-color ASCII art
+        function imageToAscii(img, cols) {
+            const aspect = 0.5; // terminal cell height / width
+            const w = cols;
+            const h = Math.max(1, Math.round(w * aspect * (img.naturalHeight / img.naturalWidth)));
+            const canvas = document.createElement("canvas");
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const data = ctx.getImageData(0, 0, w, h).data;
+            const ramp = " .:-=+*#%@"; // dark → light
+            const rows = [];
+            for (let y = 0; y < h; y++) {
+                let row = "";
+                for (let x = 0; x < w; x++) {
+                    const i = (y * w + x) * 4;
+                    const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+                    const rr = Math.round(r * a / 255), gg = Math.round(g * a / 255), bb = Math.round(b * a / 255);
+                    if (a < 30 || (rr < 12 && gg < 12 && bb < 12)) { row += " "; continue; }
+                    const lum = (0.299 * rr + 0.587 * gg + 0.114 * bb) / 255;
+                    const idx = Math.min(ramp.length - 1, Math.max(0, Math.round(lum * (ramp.length - 1))));
+                    const ch = ramp[idx];
+                    if (ch === " ") { row += " "; continue; }
+                    row += `<span style="color:rgb(${rr},${gg},${bb})">${ch}</span>`;
+                }
+                rows.push(row);
+            }
+            return rows;
+        }
 
-// Deterministic blocky identicon fallback (no network / CORS issues)
-function identicon(seed) {
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  const palette = ["#f92672","#a6e22e","#66d9ef","#ae81ff","#fd971f","#e6db74"];
-  const color = palette[h % palette.length];
-  const size = 11;
-  const half = Math.ceil(size / 2);
-  const rows = [];
-  for (let r = 0; r < size; r++) {
-    let row = "";
-    for (let c = 0; c < size; c++) {
-      const cc = c < half ? c : size - 1 - c;       // mirror for symmetry
-      const bit = (h >> ((r * half + cc) % 31)) & 1;
-      row += bit ? `<span style="color:${color}">█</span>` : " ";
-    }
-    rows.push(row);
-  }
-  return rows;
-}
+        // Deterministic blocky identicon fallback (no network / CORS issues)
+        function identicon(seed) {
+            let h = 2166136261 >>> 0;
+            for (let i = 0; i < seed.length; i++) {
+                h ^= seed.charCodeAt(i);
+                h = Math.imul(h, 16777619) >>> 0;
+            }
+            const palette = ["#f92672", "#a6e22e", "#66d9ef", "#ae81ff", "#fd971f", "#e6db74"];
+            const color = palette[h % palette.length];
+            const size = 11;
+            const half = Math.ceil(size / 2);
+            const rows = [];
+            for (let r = 0; r < size; r++) {
+                let row = "";
+                for (let c = 0; c < size; c++) {
+                    const cc = c < half ? c : size - 1 - c;       // mirror for symmetry
+                    const bit = (h >> ((r * half + cc) % 31)) & 1;
+                    row += bit ? `<span style="color:${color}">█</span>` : " ";
+                }
+                rows.push(row);
+            }
+            return rows;
+        }
 
-// Returns an array of HTML rows (ASCII art of the GitHub avatar)
-async function getAvatarHtml() {
-  const cols = (window.innerWidth < 600) ? 40 : 52;
-  const gh = await fetchGitHub();
-  const avatarUrl = gh && gh.user.avatar_url ? gh.user.avatar_url : null;
-  if (!avatarUrl) return identicon(CONFIG.githubUser);
-  try {
-    // Fetch as a blob so the resulting object URL is same-origin → canvas is not tainted.
-    const blob = await fetch(avatarUrl, { mode: "cors" }).then(r => {
-      if (!r.ok) throw new Error("avatar " + r.status);
-      return r.blob();
-    });
-    const url = URL.createObjectURL(blob);
-    const img = await new Promise((res, rej) => {
-      const im = new Image();
-      im.onload = () => res(im);
-      im.onerror = rej;
-      im.src = url;
-    });
-    return imageToAscii(img, cols);
-  } catch (e) {
-    return identicon(CONFIG.githubUser);
-  }
-}
+        // Returns an array of HTML rows (ASCII art of the GitHub avatar)
+        async function getAvatarHtml() {
+            const cols = (window.innerWidth < 600) ? 40 : 52;
+            const gh = await fetchGitHub();
+            const avatarUrl = gh && gh.user.avatar_url ? gh.user.avatar_url : null;
+            if (!avatarUrl) return identicon(CONFIG.githubUser);
+            try {
+                // Fetch as a blob so the resulting object URL is same-origin → canvas is not tainted.
+                const blob = await fetch(avatarUrl, { mode: "cors" }).then(r => {
+                    if (!r.ok) throw new Error("avatar " + r.status);
+                    return r.blob();
+                });
+                const url = URL.createObjectURL(blob);
+                const img = await new Promise((res, rej) => {
+                    const im = new Image();
+                    im.onload = () => res(im);
+                    im.onerror = rej;
+                    im.src = url;
+                });
+                return imageToAscii(img, cols);
+            } catch (e) {
+                return identicon(CONFIG.githubUser);
+            }
+        }
 
-/* ================================================================
-   ASCII banner
-   ================================================================ */
-const BANNER = String.raw`
+        /* ================================================================
+           ASCII banner
+           ================================================================ */
+        const BANNER = String.raw`
  /$$$$$$$  /$$$$$$ /$$$$$$$  /$$$$$$$$ /$$   /$$       /$$   /$$ /$$$$$$$        /$$$$$$$   /$$$$$$  /$$     /$$       /$$$$$$$   /$$$$$$  /$$$$$$$  /$$      /$$  /$$$$$$  /$$   /$$
 | $$__  $$|_  $$_/| $$__  $$| $$_____/| $$  /$$/      | $$  /$$/| $$__  $$      | $$__  $$ /$$__  $$|  $$   /$$/      | $$__  $$ /$$__  $$| $$__  $$| $$$    /$$$ /$$__  $$| $$$ | $$
 | $$  \ $$  | $$  | $$  \ $$| $$      | $$ /$$/       | $$ /$$/ | $$  \ $$      | $$  \ $$| $$  \ $$ \  $$ /$$/       | $$  \ $$| $$  \ $$| $$  \ $$| $$$$  /$$$$| $$  \ $$| $$$$| $$
@@ -453,353 +587,354 @@ const BANNER = String.raw`
                                                                                                                                                                                      
 `;
 
-/* ================================================================
-   Commands
-   ================================================================ */
-const commands = {
-  help: {
-    desc: "list available commands",
-    run: async () => {
-      const rows = [
-        ["help",       "show this help"],
-        ["me",         "dashboard: avatar + stats + skills"],
-        ["about",      "who am I (+ ascii avatar & skills)"],
-        ["skills",     "tech I work with"],
-        ["projects",   "top GitHub repositories"],
-        ["github",     "open GitHub profile / live stats"],
-        ["linkedin",   "open LinkedIn profile (About panel)"],
-        ["experience", "work history"],
-        ["contact",    "email & socials"],
-        ["theme",      "list / switch color theme"],
-        ["banner",     "print the ASCII banner"],
-        ["date",       "current date & time"],
-        ["whoami",     "print current user"],
-        ["clear",      "clear the screen"],
-        ["sudo",       "try to gain root ;)"]
-      ];
-      line(`<span class="c-yellow bold">Available commands</span>`);
-      rows.forEach(([c,d]) =>
-        line(`  <span class="c-green">${c.padEnd(12)}</span><span class="c-dim">${esc(d)}</span>`));
-      line(`<span class="c-dim">Tip: use ↑/↓ for history, Tab for autocomplete.</span>`);
-    }
-  },
+        /* ================================================================
+           Commands
+           ================================================================ */
+        const commands = {
+            help: {
+                desc: "list available commands",
+                run: async () => {
+                    const rows = [
+                        ["help", "show this help"],
+                        ["me", "dashboard: avatar + stats + skills"],
+                        ["about", "who am I (+ ascii avatar & skills)"],
+                        ["skills", "tech I work with"],
+                        ["projects", "top GitHub repositories"],
+                        ["github", "open GitHub profile / live stats"],
+                        ["linkedin", "open LinkedIn profile (About panel)"],
+                        ["experience", "work history"],
+                        ["contact", "email & socials"],
+                        ["theme", "list / switch color theme"],
+                        ["banner", "print the ASCII banner"],
+                        ["date", "current date & time"],
+                        ["whoami", "print current user"],
+                        ["clear", "clear the screen"],
+                        ["sudo", "try to gain root ;)"]
+                    ];
+                    line(`<span class="c-yellow bold">Available commands</span>`);
+                    rows.forEach(([c, d]) =>
+                        line(`  <span class="c-green">${c.padEnd(12)}</span><span class="c-dim">${esc(d)}</span>`));
+                    line(`<span class="c-dim">Tip: use ↑/↓ for history, Tab for autocomplete.</span>`);
+                }
+            },
 
-  me: {
-    desc: "dashboard: avatar + stats + skills",
-    run: async () => {
-      const gh = await fetchGitHub();
-      const avatar = await getAvatarHtml();
-      const stats = gh
-        ? `${gh.user.public_repos} repos · ${gh.user.followers} followers · ${gh.user.following} following`
-        : "live stats unavailable (offline / rate-limited)";
-      const info = panel(" whoami ", [
-        `<span class="c-pink bold">${esc(CONFIG.name)}</span>`,
-        `<span class="c-cyan">${esc(CONFIG.role)}</span>`,
-        CONFIG.location ? `<span class="c-dim">📍 ${esc(CONFIG.location)}</span>` : "",
-        "",
-        `<span class="c-dim">gh </span><a href="https://github.com/${esc(CONFIG.githubUser)}" target="_blank" rel="noopener">${esc(CONFIG.githubUser)}</a>`,
-        `<span class="c-dim">in </span><a href="${esc(CONFIG.linkedinUrl)}" target="_blank" rel="noopener">linkedin</a>`,
-        `<span class="c-dim">✉  </span><a href="mailto:${esc(CONFIG.email)}">${esc(CONFIG.email)}</a>`,
-        "",
-        `<span class="c-dim">stats:</span> ${esc(stats)}`
-      ].filter(Boolean));
+            me: {
+                desc: "dashboard: avatar + stats + skills",
+                run: async () => {
+                    const gh = await fetchGitHub();
+                    const avatar = await getAvatarHtml();
+                    const stats = gh
+                        ? `${gh.user.public_repos} repos · ${gh.user.followers} followers · ${gh.user.following} following`
+                        : "live stats unavailable (offline / rate-limited)";
+                    const info = panel(" whoami ", [
+                        `<span class="c-pink bold">${esc(CONFIG.name)}</span>`,
+                        `<span class="c-cyan">${esc(CONFIG.role)}</span>`,
+                        CONFIG.location ? `<span class="c-dim">📍 ${esc(CONFIG.location)}</span>` : "",
+                        "",
+                        `<span class="c-dim">gh </span><a href="https://github.com/${esc(CONFIG.githubUser)}" target="_blank" rel="noopener">${esc(CONFIG.githubUser)}</a>`,
+                        `<span class="c-dim">in </span><a href="${esc(CONFIG.linkedinUrl)}" target="_blank" rel="noopener">linkedin</a>`,
+                        `<span class="c-dim">✉  </span><a href="mailto:${esc(CONFIG.email)}">${esc(CONFIG.email)}</a>`,
+                        "",
+                        `<span class="c-dim">stats:</span> ${esc(stats)}`
+                    ].filter(Boolean));
 
-      const sk = panel(" skills ", skillsLines(36));
-      const html =
-        `<div class="flex">` +
-          `<pre class="ascii">${avatar.join("\n")}</pre>` +
-          `<div class="side"><pre class="panel">${info}</pre><pre class="panel">${sk}</pre></div>` +
-        `</div>`;
-      line(html);
-    }
-  },
+                    const sk = panel(" skills ", skillsLines(36));
+                    const html =
+                        `<div class="flex">` +
+                        `<pre class="ascii">${avatar.join("\n")}</pre>` +
+                        `<div class="side"><pre class="panel">${info}</pre><pre class="panel">${sk}</pre></div>` +
+                        `</div>`;
+                    line(html);
+                }
+            },
 
-  about: {
-    desc: "who am I (+ ascii avatar & skills)",
-    run: async () => {
-      line(`<span class="c-pink bold">${esc(CONFIG.name)}</span> <span class="c-dim">—</span> <span class="c-cyan">${esc(CONFIG.role)}</span>`);
-      if (CONFIG.location) line(`<span class="c-dim">📍</span> ${esc(CONFIG.location)}`);
-      line("");
-      const avatar = await getAvatarHtml();
-      line(`<pre class="ascii">${avatar.join("\n")}</pre>`);
-      line("");
-      raw(CONFIG.bio);
-      line("");
-      line(`<span class="c-yellow bold">Skills &amp; tools</span>`);
-      line(`<span class="tagwrap">${skillsTags()}</span>`);
-    }
-  },
+            about: {
+                desc: "who am I (+ ascii avatar & skills)",
+                run: async () => {
+                    line(`<span class="c-pink bold">${esc(CONFIG.name)}</span> <span class="c-dim">—</span> <span class="c-cyan">${esc(CONFIG.role)}</span>`);
+                    if (CONFIG.location) line(`<span class="c-dim">📍</span> ${esc(CONFIG.location)}`);
+                    line("");
+                    const avatar = await getAvatarHtml();
+                    line(`<pre class="ascii">${avatar.join("\n")}</pre>`);
+                    line("");
+                    raw(CONFIG.bio);
+                    line("");
+                    line(`<span class="c-yellow bold">Skills &amp; tools</span>`);
+                    line(`<span class="tagwrap">${skillsTags()}</span>`);
+                }
+            },
 
-  whoami: {
-    desc: "print current user",
-    run: async () => raw("visitor")
-  },
+            whoami: {
+                desc: "print current user",
+                run: async () => raw("visitor")
+            },
 
-  skills: {
-    desc: "tech I work with",
-    run: async () => {
-      line(`<span class="c-yellow bold">Skills &amp; tools</span>`);
-      line(`<span class="tagwrap">${skillsTags()}</span>`);
-    }
-  },
+            skills: {
+                desc: "tech I work with",
+                run: async () => {
+                    line(`<span class="c-yellow bold">Skills &amp; tools</span>`);
+                    line(`<span class="tagwrap">${skillsTags()}</span>`);
+                }
+            },
 
-  experience: {
-    desc: "work history",
-    run: async () => {
-      line(`<span class="c-yellow bold">Experience</span>`);
-      CONFIG.experience.forEach(e => {
-        line(`<span class="c-purple">${esc(e.when)}</span>`);
-        line(`  <span class="c-green bold">${esc(e.role)}</span> <span class="c-dim">@</span> <span class="c-cyan">${esc(e.org)}</span>`);
-        if (e.note) line(`  <span class="c-dim">${esc(e.note)}</span>`);
-        line("");
-      });
-    }
-  },
+            experience: {
+                desc: "work history",
+                run: async () => {
+                    line(`<span class="c-yellow bold">Experience</span>`);
+                    CONFIG.experience.forEach(e => {
+                        line(`<span class="c-purple">${esc(e.when)}</span>`);
+                        line(`  <span class="c-green bold">${esc(e.role)}</span> <span class="c-dim">@</span> <span class="c-cyan">${esc(e.org)}</span>`);
+                        if (e.note) line(`  <span class="c-dim">${esc(e.note)}</span>`);
+                        line("");
+                    });
+                }
+            },
 
-  projects: {
-    desc: "top GitHub repositories",
-    run: async () => {
-      line(`<span class="c-yellow bold">Fetching repositories for </span><span class="c-cyan">${esc(CONFIG.githubUser)}</span> <span class="c-yellow">…</span>`);
-      const gh = await fetchGitHub();
-      line("");
-      if (!gh) {
-        line(`<span class="c-red">! GitHub API unavailable (rate-limited or offline).</span>`);
-        line(`<span class="c-dim">Showing static fallback projects:</span>`);
-        CONFIG.fallbackProjects.slice(0,8).forEach(printRepo);
-        return;
-      }
-      const top = gh.repos.slice(0, 8);
-      if (!top.length) { line(`<span class="c-dim">No public repositories found.</span>`); return; }
-      line(`<span class="c-dim">Showing top ${top.length} by stars:</span>`);
-      top.forEach(r => printRepo({
-        name: r.name, desc: r.description, stars: r.stargazers_count,
-        lang: r.language, url: r.html_url
-      }));
-      line("");
-      line(`<span class="c-dim">→ view all: </span><a href="https://github.com/${esc(CONFIG.githubUser)}?tab=repositories" target="_blank" rel="noopener">github.com/${esc(CONFIG.githubUser)}</a>`);
-    }
-  },
+            projects: {
+                desc: "top GitHub repositories",
+                run: async () => {
+                    line(`<span class="c-yellow bold">Fetching repositories for </span><span class="c-cyan">${esc(CONFIG.githubUser)}</span> <span class="c-yellow">…</span>`);
+                    const gh = await fetchGitHub();
+                    line("");
+                    if (!gh) {
+                        line(`<span class="c-red">! GitHub API unavailable (rate-limited or offline).</span>`);
+                        line(`<span class="c-dim">Showing static fallback projects:</span>`);
+                        CONFIG.fallbackProjects.slice(0, 8).forEach(printRepo);
+                        return;
+                    }
+                    const top = gh.repos.slice(0, 8);
+                    if (!top.length) { line(`<span class="c-dim">No public repositories found.</span>`); return; }
+                    line(`<span class="c-dim">Showing top ${top.length} by stars:</span>`);
+                    top.forEach(r => printRepo({
+                        name: r.name, desc: r.description, stars: r.stargazers_count,
+                        lang: r.language, url: r.html_url
+                    }));
+                    line("");
+                    line(`<span class="c-dim">→ view all: </span><a href="https://github.com/${esc(CONFIG.githubUser)}?tab=repositories" target="_blank" rel="noopener">github.com/${esc(CONFIG.githubUser)}</a>`);
+                }
+            },
 
-  github: {
-    desc: "open GitHub profile / live stats",
-    run: async () => {
-      const gh = await fetchGitHub();
-      const url = `https://github.com/${esc(CONFIG.githubUser)}`;
-      line(`<span class="c-yellow bold">GitHub</span> <a href="https://github.com/${esc(CONFIG.githubUser)}" target="_blank" rel="noopener">${url}</a>`);
-      if (gh) {
-        const u = gh.user;
-        line(`  <span class="c-dim">name   </span> ${esc(u.name || CONFIG.githubUser)}`);
-        line(`  <span class="c-dim">public </span> ${u.public_repos} repos · ${u.followers} followers · ${u.following} following`);
-        if (u.bio) line(`  <span class="c-dim">bio    </span> ${esc(u.bio)}`);
-        if (u.location) line(`  <span class="c-dim">loc    </span> ${esc(u.location)}`);
-      } else {
-        line(`<span class="c-dim">  (live stats unavailable — open the link above)</span>`);
-      }
-      line(`<span class="c-dim">Opening in a new tab…</span>`);
-      window.open(url, "_blank", "noopener");
-    }
-  },
+            github: {
+                desc: "open GitHub profile / live stats",
+                run: async () => {
+                    const gh = await fetchGitHub();
+                    const url = `https://github.com/${esc(CONFIG.githubUser)}`;
+                    line(`<span class="c-yellow bold">GitHub</span> <a href="https://github.com/${esc(CONFIG.githubUser)}" target="_blank" rel="noopener">${url}</a>`);
+                    if (gh) {
+                        const u = gh.user;
+                        line(`  <span class="c-dim">name   </span> ${esc(u.name || CONFIG.githubUser)}`);
+                        line(`  <span class="c-dim">public </span> ${u.public_repos} repos · ${u.followers} followers · ${u.following} following`);
+                        if (u.bio) line(`  <span class="c-dim">bio    </span> ${esc(u.bio)}`);
+                        if (u.location) line(`  <span class="c-dim">loc    </span> ${esc(u.location)}`);
+                    } else {
+                        line(`<span class="c-dim">  (live stats unavailable — open the link above)</span>`);
+                    }
+                    line(`<span class="c-dim">Opening in a new tab…</span>`);
+                    window.open(url, "_blank", "noopener");
+                }
+            },
 
-  linkedin: {
-    desc: "open LinkedIn profile (About panel)",
-    run: async () => {
-      line(`<span class="c-yellow bold">LinkedIn — About</span>`);
-      const p = panel(" " + CONFIG.name + " ", [
-        `<span class="c-cyan">${esc(CONFIG.role)}</span>`,
-        CONFIG.location ? `<span class="c-dim">📍 ${esc(CONFIG.location)}</span>` : "",
-        "",
-        esc(CONFIG.bio),
-        "",
-        `<span class="c-yellow bold">Skills &amp; endorsements</span>`,
-        ...skillsLines(44),
-        "",
-        `<a href="${esc(CONFIG.linkedinUrl)}" target="_blank" rel="noopener">${esc(CONFIG.linkedinUrl)}</a>`
-      ].filter(Boolean));
-      line(`<pre class="panel">${p}</pre>`);
-      line(`<span class="c-dim">Opening profile in a new tab…</span>`);
-      //window.open(CONFIG.linkedinUrl, "_blank", "noopener");
-    }
-  },
+            linkedin: {
+                desc: "open LinkedIn profile (About panel)",
+                run: async () => {
+                    line(`<span class="c-yellow bold">LinkedIn — About</span>`);
+                    const p = panel(" " + CONFIG.name + " ", [
+                        `<span class="c-cyan">${esc(CONFIG.role)}</span>`,
+                        CONFIG.location ? `<span class="c-dim">📍 ${esc(CONFIG.location)}</span>` : "",
+                        "",
+                        esc(CONFIG.bio),
+                        "",
+                        `<span class="c-yellow bold">Skills &amp; endorsements</span>`,
+                        ...skillsLines(44),
+                        "",
+                        `<a href="${esc(CONFIG.linkedinUrl)}" target="_blank" rel="noopener">${esc(CONFIG.linkedinUrl)}</a>`
+                    ].filter(Boolean));
+                    line(`<pre class="panel">${p}</pre>`);
+                    line(`<span class="c-dim">Opening profile in a new tab…</span>`);
+                    window.open(CONFIG.linkedinUrl, "_blank", "noopener");
+                }
+            },
 
-  contact: {
-    desc: "email & socials",
-    run: async () => {
-      line(`<span class="c-yellow bold">Contact</span>`);
-      if (CONFIG.email)
-        line(`  <span class="c-dim">email   </span> <a href="mailto:${esc(CONFIG.email)}">${esc(CONFIG.email)}</a>`);
-      line(`  <span class="c-dim">github  </span> <a href="https://github.com/${esc(CONFIG.githubUser)}" target="_blank" rel="noopener">github.com/${esc(CONFIG.githubUser)}</a>`);
-      line(`  <span class="c-dim">linkedin</span> <a href="${esc(CONFIG.linkedinUrl)}" target="_blank" rel="noopener">${esc(CONFIG.linkedinUrl)}</a>`);
-    }
-  },
+            contact: {
+                desc: "email & socials",
+                run: async () => {
+                    line(`<span class="c-yellow bold">Contact</span>`);
+                    if (CONFIG.email)
+                        line(`  <span class="c-dim">email   </span> <a href="mailto:${esc(CONFIG.email)}">${esc(CONFIG.email)}</a>`);
+                    line(`  <span class="c-dim">github  </span> <a href="https://github.com/${esc(CONFIG.githubUser)}" target="_blank" rel="noopener">github.com/${esc(CONFIG.githubUser)}</a>`);
+                    line(`  <span class="c-dim">linkedin</span> <a href="${esc(CONFIG.linkedinUrl)}" target="_blank" rel="noopener">${esc(CONFIG.linkedinUrl)}</a>`);
+                }
+            },
 
-  banner: {
-    desc: "print the ASCII banner",
-    run: async () => line(`<span class="c-pink">${esc(BANNER)}</span>`)
-  },
+            banner: {
+                desc: "print the ASCII banner",
+                run: async () => line(`<span class="c-pink">${esc(BANNER)}</span>`)
+            },
 
-  date: {
-    desc: "current date & time",
-    run: async () => raw(new Date().toString())
-  },
+            date: {
+                desc: "current date & time",
+                run: async () => raw(new Date().toString())
+            },
 
-  theme: {
-    desc: "list / switch color theme",
-    run: async (args) => {
-      const themes = {
-        monokai: { bg:"#272822", fg:"#f8f8f2", green:"#a6e22e", pink:"#f92672", cyan:"#66d9ef", purple:"#ae81ff", yellow:"#e6db74", orange:"#fd971f", comment:"#75715e", selection:"#49483e" },
-        gruvbox: { bg:"#282828", fg:"#ebdbb2", green:"#b8bb26", pink:"#fb4934", cyan:"#83a598", purple:"#d3869b", yellow:"#fabd2f", orange:"#fe8019", comment:"#928374", selection:"#504945" },
-        green:   { bg:"#000000", fg:"#33ff33", green:"#33ff33", pink:"#33ff33", cyan:"#33ff33", purple:"#33ff33", yellow:"#33ff33", orange:"#33ff33", comment:"#0a8a0a", selection:"#003300" },
-        dracula: { bg:"#282a36", fg:"#f8f8f2", green:"#50fa7b", pink:"#ff79c6", cyan:"#8be9fd", purple:"#bd93f9", yellow:"#f1fa8c", orange:"#ffb86c", comment:"#6272a4", selection:"#44475a" },
-        nord:    { bg:"#2e3440", fg:"#d8dee9", green:"#a3be8c", pink:"#bf616a", cyan:"#88c0d0", purple:"#b48ead", yellow:"#ebcb8b", orange:"#d08770", comment:"#4c566a", selection:"#3b4252" }
-      };
-      if (args[0] && themes[args[0]]) {
-        const t = themes[args[0]], r = document.documentElement.style;
-        r.setProperty("--bg", t.bg); r.setProperty("--fg", t.fg);
-        r.setProperty("--green", t.green); r.setProperty("--pink", t.pink);
-        r.setProperty("--cyan", t.cyan); r.setProperty("--purple", t.purple);
-        r.setProperty("--yellow", t.yellow); r.setProperty("--orange", t.orange);
-        r.setProperty("--comment", t.comment); r.setProperty("--selection", t.selection);
-        line(`<span class="c-green">✓ theme set to </span><span class="c-yellow">${args[0]}</span>`);
-        return;
-      }
-      line(`<span class="c-yellow bold">Themes</span> <span class="c-dim">(use: theme &lt;name&gt;)</span>`);
-      Object.keys(themes).forEach(t =>
-        line(`  <span class="c-green">${t.padEnd(9)}</span><span class="c-dim">switch to the ${t} palette</span>`));
-    }
-  },
+            theme: {
+                desc: "list / switch color theme",
+                run: async (args) => {
+                    const themes = {
+                        monokai: { bg: "#272822", fg: "#f8f8f2", green: "#a6e22e", pink: "#f92672", cyan: "#66d9ef", purple: "#ae81ff", yellow: "#e6db74", orange: "#fd971f", comment: "#75715e", selection: "#49483e" },
+                        gruvbox: { bg: "#282828", fg: "#ebdbb2", green: "#b8bb26", pink: "#fb4934", cyan: "#83a598", purple: "#d3869b", yellow: "#fabd2f", orange: "#fe8019", comment: "#928374", selection: "#504945" },
+                        green: { bg: "#000000", fg: "#33ff33", green: "#33ff33", pink: "#33ff33", cyan: "#33ff33", purple: "#33ff33", yellow: "#33ff33", orange: "#33ff33", comment: "#0a8a0a", selection: "#003300" },
+                        dracula: { bg: "#282a36", fg: "#f8f8f2", green: "#50fa7b", pink: "#ff79c6", cyan: "#8be9fd", purple: "#bd93f9", yellow: "#f1fa8c", orange: "#ffb86c", comment: "#6272a4", selection: "#44475a" },
+                        nord: { bg: "#2e3440", fg: "#d8dee9", green: "#a3be8c", pink: "#bf616a", cyan: "#88c0d0", purple: "#b48ead", yellow: "#ebcb8b", orange: "#d08770", comment: "#4c566a", selection: "#3b4252" }
+                    };
+                    if (args[0] && themes[args[0]]) {
+                        const t = themes[args[0]], r = document.documentElement.style;
+                        r.setProperty("--bg", t.bg); r.setProperty("--fg", t.fg);
+                        r.setProperty("--green", t.green); r.setProperty("--pink", t.pink);
+                        r.setProperty("--cyan", t.cyan); r.setProperty("--purple", t.purple);
+                        r.setProperty("--yellow", t.yellow); r.setProperty("--orange", t.orange);
+                        r.setProperty("--comment", t.comment); r.setProperty("--selection", t.selection);
+                        line(`<span class="c-green">✓ theme set to </span><span class="c-yellow">${args[0]}</span>`);
+                        return;
+                    }
+                    line(`<span class="c-yellow bold">Themes</span> <span class="c-dim">(use: theme &lt;name&gt;)</span>`);
+                    Object.keys(themes).forEach(t =>
+                        line(`  <span class="c-green">${t.padEnd(9)}</span><span class="c-dim">switch to the ${t} palette</span>`));
+                }
+            },
 
-  clear: {
-    desc: "clear the screen",
-    run: async () => { out.innerHTML = ""; }
-  },
+            clear: {
+                desc: "clear the screen",
+                run: async () => { out.innerHTML = ""; }
+            },
 
-  sudo: {
-    desc: "try to gain root ;)",
-    run: async () => {
-      line(`<span class="c-red">Nice try. This incident will be reported. 🚨</span>`);
-      line(`<span class="c-dim">… just kidding. You're already the boss of this portfolio.</span>`);
-    }
-  }
-};
-commands.dashboard = commands.me; // alias
+            sudo: {
+                desc: "try to gain root ;)",
+                run: async () => {
+                    line(`<span class="c-red">Nice try. This incident will be reported. 🚨</span>`);
+                    line(`<span class="c-dim">… just kidding. You're already the boss of this portfolio.(-,_,-) </span>`);
+                }
+            }
+        };
+        commands.dashboard = commands.me; // alias
 
-function printRepo(p) {
-  const lang = p.lang ? p.lang : "—";
-  const color = langColor(p.lang);
-  const star = `★ ${p.stars ?? 0}`;
-  const nameHtml = p.url
-    ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="c-green bold">${esc(p.name)}</a>`
-    : `<span class="c-green bold">${esc(p.name)}</span>`;
-  line(`  ${nameHtml}`);
-  if (p.desc) line(`    <span class="c-dim">${esc(p.desc)}</span>`);
-  line(`    <span class="c-dim">${star} · </span><span style="color:${color}">●</span> <span class="c-fg">${esc(lang)}</span>`);
-  line("");
-}
+        function printRepo(p) {
+            const lang = p.lang ? p.lang : "—";
+            const color = langColor(p.lang);
+            const star = `★ ${p.stars ?? 0}`;
+            const nameHtml = p.url
+                ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="c-green bold">${esc(p.name)}</a>`
+                : `<span class="c-green bold">${esc(p.name)}</span>`;
+            line(`  ${nameHtml}`);
+            if (p.desc) line(`    <span class="c-dim">${esc(p.desc)}</span>`);
+            line(`    <span class="c-dim">${star} · </span><span style="color:${color}">●</span> <span class="c-fg">${esc(lang)}</span>`);
+            line("");
+        }
 
-/* ================================================================
-   Input handling
-   ================================================================ */
-function setRunning(state) {
-  running = state;
-  cmd.disabled = state;
-}
+        /* ================================================================
+           Input handling
+           ================================================================ */
+        function setRunning(state) {
+            running = state;
+            cmd.disabled = state;
+        }
 
-function runCommand(str) {
-  const trimmed = str.trim();
-  if (!trimmed) return;
-  history.push(trimmed);
-  histIdx = history.length;
+        function runCommand(str) {
+            const trimmed = str.trim();
+            if (!trimmed) return;
+            history.push(trimmed);
+            histIdx = history.length;
 
-  const parts = trimmed.split(/\s+/);
-  const name = parts[0].toLowerCase();
-  const args = parts.slice(1);
+            const parts = trimmed.split(/\s+/);
+            const name = parts[0].toLowerCase();
+            const args = parts.slice(1);
 
-  line(`<span id="prompt">${promptEl.innerHTML}</span> <span class="c-fg">${esc(trimmed)}</span>`);
-  cmd.value = "";
+            line(`<span id="prompt">${promptEl.innerHTML}</span> <span class="c-fg">${esc(trimmed)}</span>`);
+            cmd.value = "";
 
-  setRunning(true);
-  const fn = commands[name];
-  Promise.resolve(fn ? fn.run(args) : (async () => {
-    line(`<span class="c-red">command not found: ${esc(name)}</span>`);
-    line(`<span class="c-dim">type </span><span class="c-green">help</span><span class="c-dim"> to see available commands.</span>`);
-  })()).catch(err => {
-    line(`<span class="c-red">error: ${esc(err.message || err)}</span>`);
-  }).finally(() => {
-    setRunning(false);
-    cmd.focus();
-  });
-}
+            setRunning(true);
+            const fn = commands[name];
+            Promise.resolve(fn ? fn.run(args) : (async () => {
+                line(`<span class="c-red">command not found: ${esc(name)}</span>`);
+                line(`<span class="c-dim">type </span><span class="c-green">help</span><span class="c-dim"> to see available commands.</span>`);
+            })()).catch(err => {
+                line(`<span class="c-red">error: ${esc(err.message || err)}</span>`);
+            }).finally(() => {
+                setRunning(false);
+                cmd.focus();
+            });
+        }
 
-cmd.addEventListener("keydown", (e) => {
-  if (running && e.key !== "l") { e.preventDefault(); return; }
+        cmd.addEventListener("keydown", (e) => {
+            if (running && e.key !== "l") { e.preventDefault(); return; }
 
-  if (e.key === "Enter") {
-    e.preventDefault();
-    runCommand(cmd.value);
-  } else if (e.key === "ArrowUp") {
-    e.preventDefault();
-    if (history.length && histIdx > 0) { histIdx--; cmd.value = history[histIdx]; moveToEnd(); }
-  } else if (e.key === "ArrowDown") {
-    e.preventDefault();
-    if (histIdx < history.length - 1) { histIdx++; cmd.value = history[histIdx]; }
-    else { histIdx = history.length; cmd.value = ""; }
-    moveToEnd();
-  } else if (e.key === "Tab") {
-    e.preventDefault();
-    const frag = cmd.value.trim().toLowerCase();
-    if (frag) {
-      const match = Object.keys(commands).find(c => c.startsWith(frag));
-      if (match) cmd.value = match;
-    }
-  } else if (e.key === "l" && e.ctrlKey) {
-    e.preventDefault();
-    out.innerHTML = "";
-  }
-});
+            if (e.key === "Enter") {
+                e.preventDefault();
+                runCommand(cmd.value);
+            } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                if (history.length && histIdx > 0) { histIdx--; cmd.value = history[histIdx]; moveToEnd(); }
+            } else if (e.key === "ArrowDown") {
+                e.preventDefault();
+                if (histIdx < history.length - 1) { histIdx++; cmd.value = history[histIdx]; }
+                else { histIdx = history.length; cmd.value = ""; }
+                moveToEnd();
+            } else if (e.key === "Tab") {
+                e.preventDefault();
+                const frag = cmd.value.trim().toLowerCase();
+                if (frag) {
+                    const match = Object.keys(commands).find(c => c.startsWith(frag));
+                    if (match) cmd.value = match;
+                }
+            } else if (e.key === "l" && e.ctrlKey) {
+                e.preventDefault();
+                out.innerHTML = "";
+            }
+        });
 
-function moveToEnd() {
-  requestAnimationFrame(() => { const v = cmd.value; cmd.value = ""; cmd.value = v; });
-}
-term.addEventListener("click", () => { if (!running) cmd.focus(); });
-window.addEventListener("load", () => cmd.focus());
+        function moveToEnd() {
+            requestAnimationFrame(() => { const v = cmd.value; cmd.value = ""; cmd.value = v; });
+        }
+        term.addEventListener("click", () => { if (!running) cmd.focus(); });
+        window.addEventListener("load", () => cmd.focus());
 
-/* ================================================================
-   Live clock (status bar)
-   ================================================================ */
-function tick() {
-  const el = document.getElementById("clock");
-  if (el) el.textContent = new Date().toLocaleTimeString();
-}
-setInterval(tick, 1000); tick();
+        /* ================================================================
+           Live clock (status bar)
+           ================================================================ */
+        function tick() {
+            const el = document.getElementById("clock");
+            if (el) el.textContent = new Date().toLocaleTimeString();
+        }
+        setInterval(tick, 1000); tick();
 
-/* ================================================================
-   Boot sequence
-   ================================================================ */
-async function boot() {
-  const lines = [
-    `<span class="c-dim">[ ok ] initializing terminal emulator</span>`,
-    `<span class="c-dim">[ ok ] loading monokai color scheme</span>`,
-    `<span class="c-dim">[ ok ] mounting /home/${esc(CONFIG.githubUser || "visitor")}</span>`,
-    `<span class="c-dim">[ ok ] attaching framebuffer (ascii)</span>`,
-    `<span class="c-dim">[ ok ] connecting to network</span>`
-  ];
-  for (const l of lines) { line(l); await sleep(120); }
+        /* ================================================================
+           Boot sequence
+           ================================================================ */
+        async function boot() {
+            const lines = [
+                `<span class="c-dim">[ ok ] initializing terminal emulator</span>`,
+                `<span class="c-dim">[ ok ] loading monokai color scheme</span>`,
+                `<span class="c-dim">[ ok ] mounting /home/${esc(CONFIG.githubUser || "visitor")}</span>`,
+                `<span class="c-dim">[ ok ] attaching framebuffer (ascii)</span>`,
+                `<span class="c-dim">[ ok ] connecting to network</span>`
+            ];
+            for (const l of lines) { line(l); await sleep(120); }
 
-  line(`<span class="c-pink">${esc(BANNER)}</span>`);
-  line(`<span class="c-green bold">Welcome to ${esc(CONFIG.name)}'s portfolio terminal.</span>`);
-  const w = panel(" welcome ", [
-    `Type <span class="c-green">help</span> to list commands.`,
-    `Try <span class="c-green">me</span> for a dashboard,`,
-    `<span class="c-green">about</span>, <span class="c-green">projects</span>, <span class="c-green">linkedin</span>.`
-  ]);
-  line(`<pre class="panel">${w}</pre>`);
-  line("");
+            line(`<span class="c-pink">${esc(BANNER)}</span>`);
+            line(`<span class="c-green bold">Welcome to ${esc(CONFIG.name)}'s portfolio terminal.</span>`);
+            const w = panel(" welcome ", [
+                `Type <span class="c-green">help</span> to list commands.`,
+                `Try <span class="c-green">me</span> for a dashboard,`,
+                `<span class="c-green">about</span>, <span class="c-green">projects</span>, <span class="c-green">linkedin</span>.`
+            ]);
+            line(`<pre class="panel">${w}</pre>`);
+            line("");
 
-  // pre-warm the GitHub cache so the first command feels instant
-  fetchGitHub().catch(() => {});
-  cmd.focus();
-}
-boot();
-</script>
+            // pre-warm the GitHub cache so the first command feels instant
+            fetchGitHub().catch(() => { });
+            cmd.focus();
+        }
+        boot();
+    </script>
 </body>
+
 </html>
